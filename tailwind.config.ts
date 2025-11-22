@@ -83,9 +83,9 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["var(--font-sans)"],
-        serif: ["var(--font-serif)"],
-        mono: ["var(--font-mono)"],
+        sans: ["'Share Tech Mono'", "monospace"],
+        heading: ["'Orbitron'", "sans-serif"],
+        mono: ["'Share Tech Mono'", "monospace"],
       },
       keyframes: {
         "accordion-down": {
