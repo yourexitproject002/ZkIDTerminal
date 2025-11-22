@@ -24,7 +24,6 @@ export const usersRelations = relations(users, ({ many }) => ({
   wallets: many(wallets),
   transfers: many(transfers),
   zkProofs: many(zkProofs),
-  swaps: many(swaps),
 }));
 
 // ============================================================================
@@ -56,7 +55,6 @@ export const walletsRelations = relations(wallets, ({ one, many }) => ({
   }),
   balances: many(walletBalances),
   transfers: many(transfers),
-  swaps: many(swaps),
 }));
 
 export const walletBalances = pgTable("wallet_balances", {
@@ -180,42 +178,6 @@ export const crossChainProofsRelations = relations(crossChainProofs, ({ one }) =
   }),
 }));
 
-// ============================================================================
-// SWAPS (DEX)
-// ============================================================================
-
-export const swaps = pgTable("swaps", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id),
-  walletId: text("wallet_id").notNull().references(() => wallets.walletId),
-  fromToken: text("from_token").notNull(),
-  toToken: text("to_token").notNull(),
-  fromAmount: numeric("from_amount", { precision: 20, scale: 10 }),
-  toAmount: numeric("to_amount", { precision: 20, scale: 10 }),
-  encryptedFromAmount: text("encrypted_from_amount"),
-  encryptedToAmount: text("encrypted_to_amount"),
-  isPrivate: boolean("is_private").default(false),
-  priceImpact: numeric("price_impact", { precision: 5, scale: 2 }),
-  slippage: numeric("slippage", { precision: 5, scale: 2 }),
-  route: jsonb("route"),
-  txHash: text("tx_hash"),
-  status: text("status").notNull(),
-  proofHash: text("proof_hash"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  userIdIdx: index("idx_swaps_user_id").on(table.userId),
-}));
-
-export const swapsRelations = relations(swaps, ({ one }) => ({
-  user: one(users, {
-    fields: [swaps.userId],
-    references: [users.id],
-  }),
-  wallet: one(wallets, {
-    fields: [swaps.walletId],
-    references: [wallets.walletId],
-  }),
-}));
 
 // ============================================================================
 // ZOD SCHEMAS
@@ -296,13 +258,3 @@ export const insertCrossChainProofSchema = createInsertSchema(crossChainProofs).
 export type InsertCrossChainProof = z.infer<typeof insertCrossChainProofSchema>;
 export type CrossChainProof = typeof crossChainProofs.$inferSelect;
 
-// Swaps
-export const insertSwapSchema = createInsertSchema(swaps).omit({
-  id: true,
-  createdAt: true,
-});
-
-export const selectSwapSchema = createSelectSchema(swaps);
-
-export type InsertSwap = z.infer<typeof insertSwapSchema>;
-export type Swap = typeof swaps.$inferSelect;

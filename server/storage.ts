@@ -6,11 +6,10 @@ import {
   type TransferProof, type InsertTransferProof,
   type ZkProof, type InsertZkProof,
   type CrossChainProof, type InsertCrossChainProof,
-  type Swap, type InsertSwap,
 } from "@shared/schema";
 import {
   users, wallets, walletBalances, transfers, transferProofs,
-  zkProofs, crossChainProofs, swaps
+  zkProofs, crossChainProofs
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or } from "drizzle-orm";
@@ -56,11 +55,6 @@ export interface IStorage {
   
   // Cross Chain Proofs
   createCrossChainProof(proof: InsertCrossChainProof): Promise<CrossChainProof>;
-  
-  // Swaps
-  createSwap(swap: InsertSwap): Promise<Swap>;
-  getUserSwaps(userId: number): Promise<Swap[]>;
-  updateSwapStatus(id: number, status: string, txHash?: string): Promise<void>;
   
   sessionStore: session.Store;
 }
@@ -278,36 +272,6 @@ export class DatabaseStorage implements IStorage {
     return newProof;
   }
 
-  // ============================================================================
-  // SWAPS
-  // ============================================================================
-
-  async createSwap(swap: InsertSwap): Promise<Swap> {
-    const [newSwap] = await db
-      .insert(swaps)
-      .values(swap)
-      .returning();
-    return newSwap;
-  }
-
-  async getUserSwaps(userId: number): Promise<Swap[]> {
-    return await db
-      .select()
-      .from(swaps)
-      .where(eq(swaps.userId, userId))
-      .orderBy(desc(swaps.createdAt));
-  }
-
-  async updateSwapStatus(id: number, status: string, txHash?: string): Promise<void> {
-    const updateData: any = { status };
-    if (txHash) {
-      updateData.txHash = txHash;
-    }
-    await db
-      .update(swaps)
-      .set(updateData)
-      .where(eq(swaps.id, id));
-  }
 }
 
 export const storage = new DatabaseStorage();

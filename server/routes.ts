@@ -24,7 +24,6 @@ import {
   insertWalletSchema,
   insertTransferSchema,
   insertZkProofSchema,
-  insertSwapSchema,
 } from "@shared/schema";
 import { ZodError } from "zod";
 
@@ -606,128 +605,6 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  // ============================================================================
-  // SWAP ROUTES
-  // ============================================================================
-
-  // Get Jupiter quote for swap
-  app.get("/api/jupiter/quote", requireAuth, async (req: Request, res: Response) => {
-    try {
-      const { fromToken, toToken, amount, slippage } = req.query;
-
-      if (!fromToken || !toToken || !amount) {
-        return res.status(400).json({ error: "Missing required parameters" });
-      }
-
-      const { getJupiterQuote, formatTokenAmount, calculatePrice } = await import("./lib/jupiter");
-      
-      const quote = await getJupiterQuote(
-        fromToken as string,
-        toToken as string,
-        parseFloat(amount as string),
-        slippage ? parseFloat(slippage as string) : 0.5
-      );
-
-      // Format response for frontend
-      const formattedOutput = formatTokenAmount(quote.outAmount, toToken as string);
-      const price = calculatePrice(quote.inAmount, quote.outAmount, fromToken as string, toToken as string);
-      
-      res.json({
-        inputMint: quote.inputMint,
-        outputMint: quote.outputMint,
-        inAmount: quote.inAmount,
-        outAmount: quote.outAmount,
-        formattedOutput,
-        price,
-        priceImpactPct: quote.priceImpactPct,
-        slippageBps: quote.slippageBps,
-        routePlan: quote.routePlan,
-      });
-    } catch (error: any) {
-      console.error("Error fetching Jupiter quote:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch quote" });
-    }
-  });
-
-  // Create swap
-  app.post("/api/swaps", requireAuth, async (req: Request, res: Response) => {
-    try {
-      const userId = (req.user as any).id;
-      const { walletId, fromToken, toToken, fromAmount, isPrivate, slippage, password } = req.body;
-
-      if (!walletId || !fromToken || !toToken || !fromAmount || !password) {
-        return res.status(400).json({ error: "Missing required fields" });
-      }
-
-      const wallet = await storage.getWallet(walletId);
-      if (!wallet || wallet.userId !== userId) {
-        return res.status(404).json({ error: "Wallet not found" });
-      }
-
-      let encryptedFromAmount: string | undefined;
-      let encryptedToAmount: string | undefined;
-      let proofHash: string | undefined;
-
-      // Handle private swaps
-      if (isPrivate) {
-        encryptedFromAmount = encryptTransferAmount(parseFloat(fromAmount), wallet.address);
-        encryptedToAmount = encryptTransferAmount(0, wallet.address); // To be filled after swap
-
-        // Decrypt private key for proof
-        const encryptedSeed = JSON.parse(wallet.encryptedSeed);
-        const encryptedPrivateKey = JSON.parse(wallet.encryptedPrivateKey);
-        const { privateKey } = decryptWalletKeys(encryptedSeed, encryptedPrivateKey, password);
-
-        const proof = generateEd25519Proof(
-          privateKey,
-          `swap:${fromToken}:${toToken}:${Date.now()}`
-        );
-        proofHash = Buffer.from(proof.signature).toString("hex").slice(0, 32);
-      }
-
-      const swap = await storage.createSwap({
-        userId,
-        walletId,
-        fromToken,
-        toToken,
-        fromAmount: isPrivate ? null : fromAmount,
-        toAmount: null, // To be filled after swap execution
-        encryptedFromAmount: encryptedFromAmount || null,
-        encryptedToAmount: encryptedToAmount || null,
-        isPrivate: isPrivate || false,
-        priceImpact: null,
-        slippage: slippage || null,
-        route: null,
-        txHash: null,
-        status: "pending",
-        proofHash: proofHash || null,
-      });
-
-      res.json({
-        swapId: swap.id,
-        status: swap.status,
-        fromToken: swap.fromToken,
-        toToken: swap.toToken,
-        isPrivate: swap.isPrivate,
-        createdAt: swap.createdAt,
-      });
-    } catch (error) {
-      console.error("Error creating swap:", error);
-      res.status(500).json({ error: "Failed to create swap" });
-    }
-  });
-
-  // Get user's swaps
-  app.get("/api/swaps", requireAuth, async (req: Request, res: Response) => {
-    try {
-      const userId = (req.user as any).id;
-      const swaps = await storage.getUserSwaps(userId);
-      res.json(swaps);
-    } catch (error) {
-      console.error("Error fetching swaps:", error);
-      res.status(500).json({ error: "Failed to fetch swaps" });
-    }
-  });
 
   // ============================================================================
   // DASHBOARD STATS ROUTE

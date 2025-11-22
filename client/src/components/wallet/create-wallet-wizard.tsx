@@ -91,6 +91,8 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
 
   // Step 2: Display Mnemonic
   const handleMnemonicNext = () => {
+    // CRITICAL: Reset confirmation state when entering Step 3
+    setSelectedWordIndices([]);
     setStep(3);
   };
 
@@ -435,7 +437,10 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
 
             <div className="flex gap-3">
               <Button
-                onClick={() => setStep(3)}
+                onClick={() => {
+                  setSelectedWordIndices([]);
+                  setStep(3);
+                }}
                 variant="outline"
                 className="flex-1 border-white/20 text-white"
                 data-testid="button-back"
@@ -497,7 +502,13 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
 
             <div className="flex gap-3">
               <Button
-                onClick={() => setStep(selectedChain === "STRK" ? 4 : 3)}
+                onClick={() => {
+                  const prevStep = selectedChain === "STRK" ? 4 : 3;
+                  if (prevStep === 3) {
+                    setSelectedWordIndices([]);
+                  }
+                  setStep(prevStep);
+                }}
                 variant="outline"
                 className="flex-1 border-white/20 text-white"
                 data-testid="button-back"

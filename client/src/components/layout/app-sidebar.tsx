@@ -4,7 +4,6 @@ import {
   Wallet,
   Send,
   FileCheck2,
-  Repeat2,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -29,7 +28,6 @@ const menuItems = [
   { title: "Wallets", url: "/wallets", icon: Wallet },
   { title: "Transfers", url: "/transfers", icon: Send },
   { title: "ZK Proofs", url: "/proofs", icon: FileCheck2 },
-  { title: "DEX Swap", url: "/swap", icon: Repeat2 },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

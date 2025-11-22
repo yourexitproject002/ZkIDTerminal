@@ -15,7 +15,6 @@ import IdentityPage from "@/pages/identity-page";
 import WalletsPage from "@/pages/wallets-page";
 import TransfersPage from "@/pages/transfers-page";
 import ProofsPage from "@/pages/proofs-page";
-import SwapPage from "@/pages/swap-page";
 import SettingsPage from "@/pages/settings-page";
 
 function Router() {
@@ -28,7 +27,6 @@ function Router() {
       <ProtectedRoute path="/wallets" component={WalletsPage} />
       <ProtectedRoute path="/transfers" component={TransfersPage} />
       <ProtectedRoute path="/proofs" component={ProofsPage} />
-      <ProtectedRoute path="/swap" component={SwapPage} />
       <ProtectedRoute path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>
