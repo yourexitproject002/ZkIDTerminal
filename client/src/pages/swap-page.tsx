@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { ArrowDownUp, Wallet, Shield, AlertCircle, TrendingUp, TrendingDown } from "lucide-react";
+import { ArrowDownUp, Wallet, Shield, AlertCircle, Loader2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -16,6 +16,17 @@ interface Wallet {
   walletId: string;
   chain: string;
   address: string;
+}
+
+interface JupiterQuote {
+  formattedOutput: string;
+  price: string;
+  priceImpactPct: string;
+  routePlan: Array<{
+    swapInfo: {
+      label: string;
+    };
+  }>;
 }
 
 const TOKENS = [
@@ -35,6 +46,9 @@ export default function SwapPage() {
   const [slippage, setSlippage] = useState("0.5");
   const [isPrivate, setIsPrivate] = useState(false);
   const [password, setPassword] = useState("");
+  const [quote, setQuote] = useState<JupiterQuote | null>(null);
+  const [isLoadingQuote, setIsLoadingQuote] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   const { data: wallets = [] } = useQuery<Wallet[]>({
     queryKey: ['/api/wallets'],
@@ -99,8 +113,54 @@ export default function SwapPage() {
     setToToken(temp);
   };
 
-  const estimatedOutput = "—";
-  const priceImpact = "—";
+  // Fetch Jupiter quote when inputs change
+  useEffect(() => {
+    const fetchQuote = async () => {
+      if (!fromAmount || parseFloat(fromAmount) <= 0 || fromToken === toToken) {
+        setQuote(null);
+        setQuoteError(null);
+        return;
+      }
+
+      setIsLoadingQuote(true);
+      setQuoteError(null);
+
+      try {
+        const params = new URLSearchParams({
+          fromToken,
+          toToken,
+          amount: fromAmount,
+          slippage,
+        });
+
+        const response = await fetch(`/api/jupiter/quote?${params.toString()}`, {
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to fetch quote');
+        }
+
+        const quoteData: JupiterQuote = await response.json();
+        setQuote(quoteData);
+      } catch (error: any) {
+        console.error('Quote fetch error:', error);
+        setQuoteError(error.message || 'Failed to fetch quote');
+        setQuote(null);
+      } finally {
+        setIsLoadingQuote(false);
+      }
+    };
+
+    // Debounce quote fetching
+    const timeoutId = setTimeout(fetchQuote, 500);
+    return () => clearTimeout(timeoutId);
+  }, [fromToken, toToken, fromAmount, slippage]);
+
+  const estimatedOutput = quote?.formattedOutput || "—";
+  const priceImpact = quote?.priceImpactPct || "—";
+  const route = quote?.routePlan?.[0]?.swapInfo?.label || null;
 
   return (
     <div className="space-y-6 p-6">
@@ -210,8 +270,13 @@ export default function SwapPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                    <div className="flex-1 text-white/40 text-xl font-['Orbitron']" data-testid="text-to-amount">
-                      {estimatedOutput}
+                    <div className="flex-1 flex items-center gap-2">
+                      {isLoadingQuote ? (
+                        <Loader2 className="w-4 h-4 text-[#D2FD84] animate-spin" />
+                      ) : null}
+                      <span className="text-white/40 text-xl font-['Orbitron']" data-testid="text-to-amount">
+                        {estimatedOutput}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -279,18 +344,47 @@ export default function SwapPage() {
               <CardTitle className="text-white font-['Orbitron'] text-lg">Swap Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              {quoteError && (
+                <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
+                  <AlertCircle className="w-4 h-4 text-red-400" />
+                  <span className="text-red-400 font-['Share_Tech_Mono'] text-sm">{quoteError}</span>
+                </div>
+              )}
+              
               <div className="flex items-center justify-between py-2 border-b border-white/10">
                 <span className="text-white/60 font-['Share_Tech_Mono'] text-sm">Estimated Output</span>
-                <span className="text-white/60 font-['Share_Tech_Mono']" data-testid="text-estimated-output">
-                  {estimatedOutput}
+                <span className="text-white font-['Share_Tech_Mono']" data-testid="text-estimated-output">
+                  {isLoadingQuote ? (
+                    <Loader2 className="w-4 h-4 text-[#D2FD84] animate-spin inline" />
+                  ) : (
+                    `${estimatedOutput} ${toToken}`
+                  )}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2 border-b border-white/10">
                 <span className="text-white/60 font-['Share_Tech_Mono'] text-sm">Price Impact</span>
-                <span className="text-white/60 font-['Share_Tech_Mono']" data-testid="text-price-impact">
-                  {priceImpact}
+                <span className={`font-['Share_Tech_Mono'] ${
+                  priceImpact !== "—" && parseFloat(priceImpact) > 5 
+                    ? 'text-red-400' 
+                    : priceImpact !== "—" && parseFloat(priceImpact) > 1
+                    ? 'text-yellow-400'
+                    : 'text-[#D2FD84]'
+                }`} data-testid="text-price-impact">
+                  {isLoadingQuote ? (
+                    <Loader2 className="w-4 h-4 animate-spin inline" />
+                  ) : (
+                    priceImpact !== "—" ? `${priceImpact}%` : priceImpact
+                  )}
                 </span>
               </div>
+              {route && (
+                <div className="flex items-center justify-between py-2 border-b border-white/10">
+                  <span className="text-white/60 font-['Share_Tech_Mono'] text-sm">Route</span>
+                  <Badge variant="outline" className="border-[#D2FD84]/30 text-[#D2FD84]" data-testid="badge-route">
+                    {route}
+                  </Badge>
+                </div>
+              )}
               <div className="flex items-center justify-between py-2 border-b border-white/10">
                 <span className="text-white/60 font-['Share_Tech_Mono'] text-sm">Slippage</span>
                 <span className="text-white font-['Share_Tech_Mono']" data-testid="text-slippage-display">

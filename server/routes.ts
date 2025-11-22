@@ -604,6 +604,45 @@ export function registerRoutes(app: Express): Server {
   // SWAP ROUTES
   // ============================================================================
 
+  // Get Jupiter quote for swap
+  app.get("/api/jupiter/quote", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { fromToken, toToken, amount, slippage } = req.query;
+
+      if (!fromToken || !toToken || !amount) {
+        return res.status(400).json({ error: "Missing required parameters" });
+      }
+
+      const { getJupiterQuote, formatTokenAmount, calculatePrice } = await import("./lib/jupiter");
+      
+      const quote = await getJupiterQuote(
+        fromToken as string,
+        toToken as string,
+        parseFloat(amount as string),
+        slippage ? parseFloat(slippage as string) : 0.5
+      );
+
+      // Format response for frontend
+      const formattedOutput = formatTokenAmount(quote.outAmount, toToken as string);
+      const price = calculatePrice(quote.inAmount, quote.outAmount, fromToken as string, toToken as string);
+      
+      res.json({
+        inputMint: quote.inputMint,
+        outputMint: quote.outputMint,
+        inAmount: quote.inAmount,
+        outAmount: quote.outAmount,
+        formattedOutput,
+        price,
+        priceImpactPct: quote.priceImpactPct,
+        slippageBps: quote.slippageBps,
+        routePlan: quote.routePlan,
+      });
+    } catch (error: any) {
+      console.error("Error fetching Jupiter quote:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch quote" });
+    }
+  });
+
   // Create swap
   app.post("/api/swaps", requireAuth, async (req: Request, res: Response) => {
     try {
