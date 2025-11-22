@@ -1,9 +1,10 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Shield, CheckCircle2, Clock, XCircle, ShieldCheck, Link as LinkIcon } from "lucide-react";
+import { Shield, CheckCircle2, Clock, XCircle, ShieldCheck, Link as LinkIcon, Eye } from "lucide-react";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -262,6 +263,18 @@ export default function ProofsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-white/60 hover:text-white"
+                            asChild
+                            data-testid={`button-view-details-${proof.id}`}
+                          >
+                            <Link href={`/proofs/${proof.proofHash}`}>
+                              <Eye className="w-3 h-3 mr-1" />
+                              Details
+                            </Link>
+                          </Button>
                           {proof.status === 'pending' && (
                             <Button
                               size="sm"

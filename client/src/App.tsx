@@ -15,6 +15,7 @@ import IdentityPage from "@/pages/identity-page";
 import WalletsPage from "@/pages/wallets-page";
 import TransfersPage from "@/pages/transfers-page";
 import ProofsPage from "@/pages/proofs-page";
+import ProofDetailsPage from "@/pages/proof-details-page";
 import SettingsPage from "@/pages/settings-page";
 
 function Router() {
@@ -26,6 +27,7 @@ function Router() {
       <ProtectedRoute path="/identity" component={IdentityPage} />
       <ProtectedRoute path="/wallets" component={WalletsPage} />
       <ProtectedRoute path="/transfers" component={TransfersPage} />
+      <ProtectedRoute path="/proofs/:proofHash" component={ProofDetailsPage} />
       <ProtectedRoute path="/proofs" component={ProofsPage} />
       <ProtectedRoute path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
