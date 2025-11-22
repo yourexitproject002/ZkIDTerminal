@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Shield, Zap, Send, Loader2, ExternalLink, AlertCircle, Sparkles } from "lucide-react";
+import { Shield, Zap, Send, Loader2, ExternalLink, AlertCircle, Sparkles, Search, Download, Filter, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { type Wallet, type Transfer } from "@shared/schema";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, format } from "date-fns";
 
 const transferFormSchema = z.object({
   walletId: z.string().min(1, "Please select a wallet"),
@@ -66,6 +66,9 @@ export default function TransfersPage() {
   const [setupMintDialogOpen, setSetupMintDialogOpen] = useState(false);
   const [mintPassword, setMintPassword] = useState("");
   const [mintRefreshPending, setMintRefreshPending] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterMode, setFilterMode] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
   const { toast} = useToast();
   const queryClient = useQueryClient();
 
@@ -213,6 +216,70 @@ export default function TransfersPage() {
   };
 
   const currentMode = transferModes.find(m => m.value === selectedMode)!;
+
+  const filteredTransfers = useMemo(() => {
+    if (!transfers) return [];
+    
+    return transfers.filter((transfer) => {
+      const fromAddr = transfer.fromAddress || "";
+      const toAddr = transfer.toAddress || "";
+      const txHash = transfer.txHash || "";
+      
+      const matchesSearch = !searchQuery || 
+        toAddr.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        fromAddr.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        txHash.toLowerCase().includes(searchQuery.toLowerCase());
+      
+      const matchesMode = filterMode === "all" || transfer.mode === filterMode;
+      const matchesStatus = filterStatus === "all" || transfer.status === filterStatus;
+      
+      return matchesSearch && matchesMode && matchesStatus;
+    });
+  }, [transfers, searchQuery, filterMode, filterStatus]);
+
+  const exportToCSV = () => {
+    if (!filteredTransfers || filteredTransfers.length === 0) {
+      toast({
+        title: "No Data to Export",
+        description: "There are no transfers to export.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const headers = ["Date", "From", "To", "Amount", "Mode", "Status", "Chain", "TxHash", "Gas Used"];
+    const rows = filteredTransfers.map(t => [
+      format(new Date(t.createdAt), "yyyy-MM-dd HH:mm:ss"),
+      t.fromAddress || "",
+      t.toAddress || "",
+      t.mode === "CONFIDENTIAL" ? "ENCRYPTED" : (t.amount || ""),
+      t.mode,
+      t.status,
+      t.chain,
+      t.txHash || "",
+      t.gasUsed || ""
+    ]);
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(","))
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `zkencrypt-transfers-${format(new Date(), "yyyy-MM-dd")}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: "Export Successful",
+      description: `Exported ${filteredTransfers.length} transfer(s) to CSV`,
+    });
+  };
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, "default" | "secondary" | "destructive"> = {
@@ -552,20 +619,79 @@ export default function TransfersPage() {
 
       <Card className="border-card-border">
         <CardHeader>
-          <CardTitle className="font-heading">Transfer History</CardTitle>
-          <CardDescription className="font-mono">
-            All your blockchain transactions
-          </CardDescription>
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <CardTitle className="font-heading">Transfer History</CardTitle>
+              <CardDescription className="font-mono">
+                All your blockchain transactions
+              </CardDescription>
+            </div>
+            <Button
+              onClick={exportToCSV}
+              variant="outline"
+              size="sm"
+              disabled={filteredTransfers.length === 0}
+              data-testid="button-export-csv"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by address or txHash..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 font-mono"
+                data-testid="input-search-transfers"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  data-testid="button-clear-search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <Select value={filterMode} onValueChange={setFilterMode}>
+              <SelectTrigger className="w-full sm:w-48" data-testid="select-filter-mode">
+                <Filter className="h-4 w-4 mr-2" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Modes</SelectItem>
+                <SelectItem value="STANDARD">STANDARD</SelectItem>
+                <SelectItem value="ZK-COMPRESSED">ZK-COMPRESSED</SelectItem>
+                <SelectItem value="CONFIDENTIAL">CONFIDENTIAL</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-full sm:w-40" data-testid="select-filter-status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="confirmed">Confirmed</SelectItem>
+                <SelectItem value="failed">Failed</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           {transfersLoading ? (
             <div className="text-center py-12">
               <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary mb-2" />
               <p className="font-mono text-muted-foreground">Loading transfers...</p>
             </div>
-          ) : transfers && transfers.length > 0 ? (
+          ) : filteredTransfers.length > 0 ? (
             <div className="space-y-4">
-              {transfers.map((transfer) => (
+              {filteredTransfers.map((transfer) => (
                 <div 
                   key={transfer.id} 
                   className="flex items-center justify-between p-4 rounded-md border border-card-border hover-elevate"
@@ -616,6 +742,14 @@ export default function TransfersPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : transfers && transfers.length > 0 ? (
+            <div className="text-center py-12">
+              <Filter className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
+              <p className="font-mono text-muted-foreground">No transfers match your filters</p>
+              <p className="font-mono text-xs text-muted-foreground mt-1">
+                Try adjusting your search or filter criteria
+              </p>
             </div>
           ) : (
             <div className="text-center py-12">
