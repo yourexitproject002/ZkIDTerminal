@@ -1,0 +1,1142 @@
+🎯 COMPREHENSIVE DEVELOPMENT PROMPT: ZKEncrypt AI Dashboard
+📌 PROJECT OVERVIEW
+Build a production-grade Web3 DApp Dashboard for ZKEncrypt AI that implements all zkID terminal features into a modern, visual web interface. This dashboard showcases privacy-preserving AI infrastructure through Fully Homomorphic Encryption (FHE), x402 micropayments, and multi-blockchain zero-knowledge operations.
+
+🎨 BRAND & DESIGN SYSTEM
+Color Palette (STRICT - Use ONLY these colors)
+--primary-green: #D2FD84;      /* HSL: 81 97% 76% - Neon green for CTAs, highlights */
+--background-black: #000000;   /* Main background */
+--white: #FFFFFF;              /* Primary text */
+--white-60: rgba(255,255,255,0.6);  /* Secondary text, descriptions */
+--primary-20: rgba(210,253,132,0.2); /* Subtle backgrounds, borders, hover states */
+--primary-10: rgba(210,253,132,0.1); /* Card backgrounds, dividers */
+
+Typography System
+/* Headings, Logos, Accent Text */
+font-family: 'Orbitron', sans-serif;
+- Regular 400: Small headings, navigation
+- Medium 500: Section titles
+- Bold 700: Page headers, important CTAs
+- Black 900: Hero text, main logo
+/* Body Text, Code, Technical Content */
+font-family: 'Share Tech Mono', monospace;
+- Regular 400: All body text, tables, forms, code blocks
+
+Spacing System
+Base unit: 4px
+Small: 8px (0.5rem)
+Medium: 16px (1rem)
+Large: 24px (1.5rem)
+XLarge: 32px (2rem)
+XXLarge: 48px (3rem)
+Component Design Principles
+Dark-first theme: Black backgrounds with neon green accents
+High contrast: Always white text on dark, or dark text on neon green
+Glassmorphism: Subtle primary-20 backgrounds with backdrop blur
+Elevation: Use primary-10 borders and shadows for depth
+Cyberpunk aesthetic: Sharp corners, monospace text, terminal-inspired elements
+Mobile-first: Responsive design starting from 320px width
+🏗️ TECHNICAL STACK REQUIREMENTS
+Frontend
+Framework: React 18+ with TypeScript
+Build Tool: Vite
+Routing: Wouter (already in project)
+State Management: TanStack Query for server state, React hooks for local state
+UI Components: Radix UI primitives with custom styling (NO shadcn components - build from scratch)
+Animations: Framer Motion for transitions and interactions
+Forms: React Hook Form + Zod validation
+Icons: Lucide React
+Styling: Tailwind CSS with custom configuration
+Backend
+Runtime: Node.js with Express.js + TypeScript
+Database: PostgreSQL with Drizzle ORM
+Session Storage: connect-pg-simple
+Authentication: bcrypt (10 rounds) + HTTP-only secure cookies
+Encryption: Node.js crypto module (AES-256-GCM, PBKDF2)
+Blockchain Integration
+Solana: @solana/web3.js for Mainnet transactions
+Starknet: starknet.js for STRK transfers
+Zcash: zcash libraries for ZEC support
+Wallet Connection: Phantom, Solflare integration (already in project)
+Light Protocol: For ZK Compression (98% cost reduction)
+Security
+NO MOCK DATA: All transactions must be real blockchain operations
+Environment Variables: Use Replit secrets for API keys, private keys stored encrypted
+Input Validation: Strict Zod schemas for all user inputs
+Rate Limiting: Prevent spam and abuse
+CORS: Proper configuration for production
+SQL Injection: Use Drizzle ORM prepared statements
+📋 FEATURE IMPLEMENTATION REQUIREMENTS
+1. AUTHENTICATION & IDENTITY DASHBOARD
+Features to Implement:
+zkID Registration Flow
+
+Visual form with username + password (bcrypt hashing)
+Auto-generate did:zk:[nanoid] format zkID
+Display zkID with truncation: did:zk:ab7h...x6k (first 4 + last 4)
+Copy-to-clipboard button for full zkID
+Ed25519 keypair generation with progress indicator
+Session creation with secure cookie storage
+Login Dashboard
+
+Login form with password masking
+Automatic on-chain verification upon first login
+Display verification status with color-coded badges (green=verified, yellow=pending, red=failed)
+Solscan/Starkscan transaction links for proof verification
+Session management: show active session duration, logout button
+Account Management Page
+
+Display: zkID (truncated), username, creation date, verification status
+Change password functionality with keypair re-encryption flow
+Account activity log: recent logins, verification attempts
+Security settings: 2FA preparation, session timeout config
+UI Components:
+Login/Register modal with glassmorphism effect
+Account profile card with neon green borders
+Activity timeline with Share Tech Mono timestamps
+Security badge system (verified checkmark in neon green)
+Database Schema:
+// users table
+{
+  id: serial,
+  zkId: text (unique, indexed),
+  username: text (unique),
+  passwordHash: text,
+  encryptedKeypair: text, // AES-256-GCM encrypted Ed25519 keypair
+  createdAt: timestamp,
+  lastLogin: timestamp
+}
+// sessions table (connect-pg-simple)
+{
+  sid: text (primary key),
+  sess: json,
+  expire: timestamp
+}
+
+2. MULTI-BLOCKCHAIN WALLET DASHBOARD
+Features to Implement:
+Wallet Overview Page
+
+Grid/list view of all wallets (SOL, ZEC, STRK)
+Each wallet card shows:
+Chain icon + name
+Wallet address (truncated, copy button)
+Real-time balance fetched from blockchain
+Last activity timestamp
+Account type (for STRK: OpenZeppelin/ArgentX badge)
+Total portfolio value in USD (aggregate all wallets)
+Add new wallet button (prominent, neon green)
+Wallet Creation Flow
+
+Multi-step wizard with chain selection (SOL/ZEC/STRK)
+BIP39 seed phrase generation display (12 words in grid)
+Seed phrase confirmation step (user clicks words in order)
+For STRK: Account type selector (OpenZeppelin vs ArgentX with descriptions)
+Address derivation with BIP44 paths display
+Password-protected encryption before storage
+Success screen with wallet details and backup reminder
+Wallet Management
+
+Wallet details page: address, public key, derivation path, balance history chart
+Switch active wallet dropdown (in navbar)
+Delete wallet with confirmation modal (warn about funds)
+Backup wallet: download encrypted seed phrase JSON file
+Import wallet: upload JSON or paste seed phrase
+Balance Checking System
+
+Real-time balance refresh button
+Auto-refresh every 30 seconds with loading indicator
+Balance change notifications (green arrow up, red arrow down)
+Historical balance chart using Recharts (7 day, 30 day, all time)
+UI Components:
+Wallet cards with chain-specific gradients (SOL: purple-pink, STRK: blue-cyan, ZEC: orange-yellow)
+Seed phrase grid with monospace font (Share Tech Mono)
+Multi-step progress indicator (Orbitron font for step numbers)
+Balance display with animated counter (framer-motion)
+Chain selector with icons (Lucide React)
+Database Schema:
+// wallets table
+{
+  id: serial,
+  userId: integer (foreign key to users),
+  walletId: text (unique, nanoid),
+  chain: text (enum: 'SOL', 'ZEC', 'STRK'),
+  encryptedSeed: text, // AES-256-GCM encrypted BIP39 seed
+  encryptedPrivateKey: text, // AES-256-GCM encrypted private key
+  publicKey: text,
+  address: text,
+  accountType: text (nullable, for STRK: 'openzeppelin'/'argentx'),
+  derivationPath: text,
+  createdAt: timestamp
+}
+// wallet_balances table
+{
+  id: serial,
+  walletId: text (foreign key),
+  balance: numeric(20, 10),
+  usdValue: numeric(20, 2),
+  timestamp: timestamp
+}
+
+Security Implementation:
+PBKDF2 key derivation from user password
+AES-256-GCM authenticated encryption for seeds/keys
+Private keys NEVER sent to frontend
+Decryption only in backend for transaction signing
+Keypair zeroization after transaction completion
+3. PRIVACY-PRESERVING TRANSFER DASHBOARD
+Features to Implement:
+Transfer Hub Page
+
+Three prominent mode cards with feature comparison:
+STANDARD: Normal blockchain transfer, lowest privacy, standard cost
+ZK-COMPRESSED: 98% cost reduction via Light Protocol, medium privacy
+CONFIDENTIAL: Full privacy with FHE, encrypted amounts, highest cost
+Each card shows: icon, description, cost estimate, privacy level (1-5 stars), "Select" button
+Standard Transfer Interface
+
+From wallet selector (dropdown with balances)
+To address input with validation (checksum verification)
+Amount input with max button (auto-fill available balance)
+Estimated gas fee display (real-time from blockchain)
+Memo/note field (optional, 280 char limit)
+Review modal before confirmation
+Transaction broadcasting with progress indicator
+Success screen with Solscan/Starkscan explorer link
+ZK-Compressed Transfer Interface (Light Protocol Integration)
+
+Same UI as standard but with badge: "98% COST REDUCTION"
+Compression explanation tooltip
+Show cost comparison: $0.0001 vs $0.005 (standard)
+SPL token selector for Solana (USDC, custom tokens)
+Dynamic decimal precision handling (6, 7, 8, 9 decimals)
+Compress/decompress token functionality
+Balance display: compressed vs uncompressed amounts
+Confidential Transfer Interface (Privacy Mode)
+
+Warning banner: "Encrypted amounts - recipient sees encrypted value"
+Amount encryption preview: show enc_A3x9K2m... format
+Ed25519 proof generation progress bar
+Memo encryption with ZKTP|v1 format indicator
+Replay protection: show nonce + timestamp
+Privacy level indicator (green shield icon)
+Encrypted transaction history (amounts hidden)
+Transfer History Dashboard
+
+Filterable table: All, Sent, Received, by Chain, by Mode
+Each row shows:
+Transfer mode badge [STANDARD]/[ZK-COMPRESSED]/[CONFIDENTIAL]
+From/To addresses (truncated)
+Amount (or enc_XXXXX for confidential)
+Status (pending/confirmed/failed) with color coding
+Timestamp (relative: "2 hours ago")
+Explorer link icon
+Export to CSV button
+Pagination (20 per page)
+Search by address/txHash
+UI Components:
+Mode selection cards with hover effects (scale + glow)
+Transfer form with Radix UI components (Select, Input, Button)
+Progress indicator with steps: Input → Review → Sign → Broadcast → Confirm
+Status badges with icons (pending: yellow spinner, confirmed: green check, failed: red X)
+Gas fee estimator with loading skeleton
+Transaction toast notifications (success/error)
+Database Schema:
+// transfers table
+{
+  id: serial,
+  userId: integer (foreign key),
+  walletId: text (foreign key),
+  mode: text (enum: 'STANDARD', 'ZK-COMPRESSED', 'CONFIDENTIAL'),
+  chain: text,
+  fromAddress: text,
+  toAddress: text,
+  amount: numeric(20, 10), // null for confidential
+  encryptedAmount: text, // for confidential mode
+  txHash: text (unique, indexed),
+  status: text (enum: 'pending', 'confirmed', 'failed'),
+  gasUsed: numeric(20, 10),
+  memo: text (nullable),
+  encryptedMemo: text (nullable),
+  proofHash: text (nullable),
+  nonce: text (nullable),
+  timestamp: timestamp,
+  createdAt: timestamp
+}
+// transfer_proofs table
+{
+  id: serial,
+  transferId: integer (foreign key),
+  proofType: text (enum: 'ed25519', 'groth16'),
+  proofData: jsonb,
+  verified: boolean,
+  verifiedAt: timestamp
+}
+
+Blockchain Implementation:
+Solana: Use @solana/web3.js for transaction creation
+Light Protocol: Import SDK for ZK compression (98% cost reduction)
+Encryption: AES-256-GCM for amounts, HKDF for session keys
+Proof Generation: Ed25519 signatures for privacy mode
+Transaction Monitoring: WebSocket subscription for real-time status updates
+4. ZK PROOF VERIFICATION SYSTEM
+Features to Implement:
+Proof Dashboard
+
+Overview cards: Total Proofs, Verified, Pending, Failed (with counts)
+Recent proofs list (10 most recent)
+Filter by status, chain, proof type
+Search by proof hash
+Proof History Table
+
+Columns:
+Proof Hash (truncated, copy button)
+Type (Identity Ownership, Transaction, Cross-Chain)
+Status (color-coded: green=verified, yellow=pending, red=failed)
+Chain (badge with icon)
+Created At (timestamp)
+Actions (View Details, Verify, Share)
+Status indicator with pulse animation for pending
+Verified badge with timestamp
+Failed status with error message tooltip
+Proof Details Page
+
+Full proof hash with copy button
+Proof type and description
+Circuit metadata display (Groth16 format):
+Curve: BN128
+Protocol: Groth16
+Circuit: identity_ownership
+Verification data (public inputs, proof points)
+Blockchain explorer link (if on-chain)
+Timestamp and expiration (if applicable)
+Download proof JSON button
+Share proof link (public verification URL)
+Cross-Chain Proof Viewer
+
+Visual chain selector (SOL, STRK, ZEC)
+Proof validity across chains indicator
+Cross-chain verification status matrix
+zkID linking status (show which chains are verified)
+UI Components:
+Status pill badges with icons and colors
+Proof metadata card with monospace JSON viewer
+Circuit diagram visual (SVG illustration)
+Verification progress stepper
+Share proof modal with QR code
+Database Schema:
+// zk_proofs table
+{
+  id: serial,
+  userId: integer (foreign key),
+  proofHash: text (unique, indexed),
+  proofType: text (enum: 'identity_ownership', 'transaction', 'cross_chain'),
+  chain: text,
+  status: text (enum: 'pending', 'confirmed', 'verified', 'failed'),
+  circuitMetadata: jsonb, // Groth16 circuit data
+  publicInputs: jsonb,
+  proofPoints: jsonb,
+  txHash: text (nullable),
+  expiresAt: timestamp (nullable),
+  verifiedAt: timestamp (nullable),
+  createdAt: timestamp
+}
+// cross_chain_proofs table
+{
+  id: serial,
+  proofId: integer (foreign key),
+  sourceChain: text,
+  targetChain: text,
+  status: text,
+  verificationTxHash: text,
+  createdAt: timestamp
+}
+
+Implementation:
+Proof generation: Ed25519 signatures with zkID keypair
+Circuit metadata: Groth16 format with BN128 curve
+Verification: Signature verification + on-chain proof checking
+Cross-chain: Store proof hash on multiple chains, verify via merkle proofs
+5. DEX INTEGRATION DASHBOARD (HoudiniSwap)
+Features to Implement:
+Swap Interface
+
+Token selector (from/to) with token logos, names, balances
+Amount input with max button
+Swap direction arrow (click to reverse)
+Real-time price quote from HoudiniSwap API
+Slippage tolerance settings (0.5%, 1%, 3%, custom)
+Price impact indicator (color-coded: green <1%, yellow 1-5%, red >5%)
+Estimated output amount
+Route display: show swap path if multi-hop
+"Review Swap" button (disabled if insufficient balance)
+Private Swap Mode (Shielded DeFi)
+
+Toggle switch: "Enable Privacy Mode"
+When enabled:
+Encrypted amount display: Private Amount (Click to Reveal)
+ZK-SNARK proof generation indicator
+Privacy level badge (5/5 stars)
+Additional fee for privacy: +0.1%
+Swap confirmation modal with:
+From/To amounts (encrypted format)
+Estimated price
+Total fees breakdown
+Privacy guarantee explanation
+Transaction broadcast with encrypted amounts
+Explorer link (shows encrypted data on blockchain)
+Swap History
+
+Table with columns:
+Date & Time
+From Token → To Token
+Amounts (or encrypted badge)
+Privacy Mode indicator
+Price
+Status
+Explorer Link
+Filter by token, date range, privacy mode
+Export CSV
+Total swap volume stats
+Liquidity Pool Dashboard (Future Phase)
+
+Available pools grid (token pair, TVL, APY)
+Add liquidity interface
+Remove liquidity
+Earnings tracking
+UI Components:
+Token selector modal with search and logos
+Swap card with glassmorphism effect
+Price chart integration (lightweight candlestick)
+Privacy toggle with animated shield icon
+Slippage settings popover
+Route visualization (arrows between tokens)
+Database Schema:
+// swaps table
+{
+  id: serial,
+  userId: integer (foreign key),
+  walletId: text (foreign key),
+  fromToken: text,
+  toToken: text,
+  fromAmount: numeric(20, 10), // null if private
+  toAmount: numeric(20, 10), // null if private
+  encryptedFromAmount: text (nullable),
+  encryptedToAmount: text (nullable),
+  isPrivate: boolean,
+  priceImpact: numeric(5, 2),
+  slippage: numeric(5, 2),
+  route: jsonb, // swap path if multi-hop
+  txHash: text,
+  status: text,
+  proofHash: text (nullable),
+  createdAt: timestamp
+}
+
+Integration:
+HoudiniSwap API integration (pending activation)
+Price feeds from DEX aggregator
+ZK-SNARK proof generation for private swaps
+Amount encryption with FHE for on-chain privacy
+6. FHE ORACLE MARKETPLACE (NEW - Align with ZKEncrypt AI Use Case)
+Features to Implement:
+Oracle Marketplace Page
+
+Grid of available FHE-secured AI oracles
+Each oracle card shows:
+Oracle name + description
+Provider zkID (truncated)
+Model type (Price Prediction, Sentiment Analysis, Risk Scoring, etc.)
+Price per query (x402 micropayment amount in SOL/STRK)
+Total queries served
+Average response time
+Provider rating (1-5 stars)
+"Query Now" button
+Filter by: model type, price range, chain
+Sort by: popularity, price, rating, newest
+Query Submission Interface
+
+Oracle details page with full description
+Input data form (varies by oracle type):
+Price Prediction: token symbol, timeframe
+Sentiment Analysis: text input (280 chars)
+Risk Scoring: wallet address to analyze
+Data encryption preview: show encrypted payload hash
+Payment amount display (auto-calculated from query size)
+Wallet balance check (ensure sufficient x402)
+"Submit Encrypted Query" button
+Payment deduction with confirmation
+Query tracking: show status (submitted, processing, completed)
+Query Results Dashboard
+
+My Queries table:
+Query ID
+Oracle Name
+Submitted At
+Status (pending, processing, completed, failed)
+Encrypted Result Hash (for completed)
+"Decrypt Result" button (requires password)
+Amount Paid
+Decrypt result modal:
+Password prompt (to access decryption key)
+Decrypted result display (formatted JSON)
+Download result button
+Proof of computation verification link
+Oracle Provider Dashboard
+
+"Publish Oracle" button
+Oracle creation form:
+Oracle name + description
+Model type selection
+API endpoint (backend URL)
+Price per query input
+Expected response time
+Sample query/response
+My Published Oracles list:
+Oracle name
+Total queries
+Total earnings (in SOL/STRK)
+Active/Inactive toggle
+Edit/Delete actions
+Earnings analytics:
+Chart: queries over time
+Chart: earnings over time
+Top query sources (by zkID)
+Average query price
+UI Components:
+Oracle cards with hover effects (neon green glow)
+Query submission form with encrypted data preview
+Decryption modal with password input
+Provider earnings dashboard with charts (Recharts)
+Payment flow with wallet balance indicator
+Database Schema:
+// oracles table
+{
+  id: serial,
+  providerUserId: integer (foreign key),
+  oracleId: text (unique, nanoid),
+  name: text,
+  description: text,
+  modelType: text (enum: 'price_prediction', 'sentiment_analysis', 'risk_scoring', etc.),
+  endpoint: text, // API URL
+  pricePerQuery: numeric(10, 6), // x402 amount
+  chain: text,
+  totalQueries: integer,
+  avgResponseTime: integer, // milliseconds
+  rating: numeric(3, 2),
+  isActive: boolean,
+  createdAt: timestamp
+}
+// oracle_queries table
+{
+  id: serial,
+  queryId: text (unique, nanoid),
+  userId: integer (foreign key),
+  oracleId: text (foreign key),
+  encryptedInput: text, // FHE encrypted query data
+  encryptedOutput: text (nullable), // FHE encrypted result
+  inputHash: text, // for verification
+  outputHash: text (nullable),
+  amountPaid: numeric(10, 6),
+  status: text (enum: 'submitted', 'processing', 'completed', 'failed'),
+  txHash: text,
+  proofOfComputation: text (nullable),
+  submittedAt: timestamp,
+  completedAt: timestamp (nullable)
+}
+// oracle_earnings table
+{
+  id: serial,
+  providerUserId: integer (foreign key),
+  oracleId: text (foreign key),
+  totalQueries: integer,
+  totalEarned: numeric(20, 6),
+  lastQueryAt: timestamp,
+  updatedAt: timestamp
+}
+
+Implementation:
+FHE Encryption: Use TFHE-rs library for client-side encryption
+x402 Micropayments: Deduct from wallet balance before query
+Proof of Computation: Generate ZK proof that oracle computed correctly
+Payment Escrow: Hold payment until result delivered
+Oracle API Integration: Webhook system for external oracle endpoints
+7. ENCRYPTED DATA MARKETPLACE (NEW - Align with Agent Economies)
+Features to Implement:
+Data Marketplace Page
+
+Grid of encrypted datasets available for purchase
+Each dataset card shows:
+Dataset name + description
+Owner zkID (truncated)
+Category (Training Data, Analytics, Research, etc.)
+Size (number of records)
+Price per query (x402 micropayment)
+Total queries sold
+Dataset quality score (1-5 stars, from ZK proofs)
+"Preview Sample" button
+"Purchase Access" button
+Filter by: category, price range, quality score
+Sort by: popularity, price, newest, quality
+Dataset Upload Interface (For Providers)
+
+"Upload Dataset" button
+Multi-step wizard:
+Upload CSV/JSON file (max 100MB)
+Auto-detect schema (show column names, types)
+Encryption progress (FHE encryption of each record)
+Metadata input:
+Dataset name + description
+Category selection
+Price per query
+Sample data preview (optional, unencrypted)
+Privacy settings:
+Query types allowed (full record, aggregation only, etc.)
+Rate limiting per user
+Access control (public/whitelist)
+Publish confirmation
+Encrypted dataset storage with metadata
+Dataset publishing with blockchain proof
+Dataset Query Interface
+
+Dataset details page with:
+Full description
+Schema display (field names, types)
+Sample data preview (if provided by owner)
+Pricing info
+Quality proofs (ZK-SNARKs for data integrity)
+Query builder:
+Field selector (multi-select)
+Filter conditions (encrypted)
+Aggregation options (count, sum, avg, etc.)
+Preview estimated cost (based on query complexity)
+"Submit Query" button
+Payment deduction confirmation
+Query processing status
+Result delivery (encrypted, decrypt with user key)
+My Data Sales Dashboard (For Providers)
+
+Overview cards: Total Datasets, Total Queries, Total Earnings
+My Datasets table:
+Dataset name
+Queries sold
+Earnings
+Quality score
+Active/Inactive
+Edit/Delete
+Earnings chart (daily/weekly/monthly)
+Top datasets by revenue
+Query analytics: which fields are most queried
+My Purchases Dashboard (For Buyers)
+
+Purchased datasets list
+Query history per dataset
+Remaining credits (if prepaid)
+Download all results button
+UI Components:
+Dataset cards with encryption indicator icon
+File upload with drag-and-drop
+Schema visualizer (table view)
+Query builder with visual filters
+Encryption progress bar with steps
+Earnings charts (Recharts)
+Database Schema:
+// datasets table
+{
+  id: serial,
+  datasetId: text (unique, nanoid),
+  ownerUserId: integer (foreign key),
+  name: text,
+  description: text,
+  category: text,
+  recordCount: integer,
+  encryptedData: text, // FHE encrypted dataset
+  schema: jsonb, // field names and types
+  sampleData: jsonb (nullable), // unencrypted sample
+  pricePerQuery: numeric(10, 6),
+  totalQueriesSold: integer,
+  qualityScore: numeric(3, 2),
+  qualityProofHash: text,
+  isActive: boolean,
+  createdAt: timestamp
+}
+// dataset_queries table
+{
+  id: serial,
+  queryId: text (unique, nanoid),
+  userId: integer (foreign key),
+  datasetId: text (foreign key),
+  encryptedQuery: text, // encrypted filter conditions
+  encryptedResult: text,
+  amountPaid: numeric(10, 6),
+  txHash: text,
+  status: text,
+  queriedAt: timestamp,
+  completedAt: timestamp (nullable)
+}
+// dataset_earnings table
+{
+  id: serial,
+  ownerUserId: integer (foreign key),
+  datasetId: text (foreign key),
+  totalQueries: integer,
+  totalEarned: numeric(20, 6),
+  updatedAt: timestamp
+}
+
+Implementation:
+FHE Dataset Encryption: Encrypt each record individually for queryability
+Homomorphic Queries: Allow aggregations without decryption
+ZK Quality Proofs: Prove dataset integrity without revealing content
+x402 Micropayments: Per-query billing system
+Access Control: Smart contract-based permissions
+🎨 LAYOUT & NAVIGATION STRUCTURE
+Main Dashboard Layout
+┌─────────────────────────────────────────────────────┐
+│  [Logo] ZKEncrypt AI    [zkID: did:zk:ab7h...x6k] │
+│  ┌──────────────────────────────────────────────┐  │
+│  │ Sidebar (Desktop) / Hamburger Menu (Mobile)  │  │
+│  │  • Dashboard Home                             │  │
+│  │  • Identity & Auth                            │  │
+│  │  • Wallets                                    │  │
+│  │  • Transfers                                  │  │
+│  │  • ZK Proofs                                  │  │
+│  │  • DEX (Swap)                                 │  │
+│  │  • Oracle Marketplace                         │  │
+│  │  • Data Marketplace                           │  │
+│  │  • Settings                                   │  │
+│  │  • Logout                                     │  │
+│  └──────────────────────────────────────────────┘  │
+│                                                     │
+│  ┌──────────────────────────────────────────────┐  │
+│  │           MAIN CONTENT AREA                   │  │
+│  │  (Dynamic based on selected menu item)        │  │
+│  │                                               │  │
+│  │  [Dashboard cards, tables, forms, etc.]       │  │
+│  └──────────────────────────────────────────────┘  │
+│                                                     │
+│  Footer: © 2025 ZKEncrypt AI | Docs | Support     │
+└─────────────────────────────────────────────────────┘
+
+Dashboard Home Page (After Login)
+Stats Overview: 4 cards in grid
+Total Wallets (with icon)
+Total Balance (USD)
+Total Transfers (count)
+Active Proofs (count)
+Recent Activity: Timeline of last 10 actions
+Quick Actions: Prominent buttons
+Create Wallet
+Send Transfer
+Query Oracle
+Upload Dataset
+Mobile Responsiveness
+Sidebar collapses to hamburger menu (<768px)
+Cards stack vertically on mobile
+Tables switch to card view on mobile
+Forms adjust to single column
+Font sizes scale down appropriately
+🔒 SECURITY IMPLEMENTATION CHECKLIST
+Authentication
+ bcrypt password hashing (10 rounds minimum)
+ HTTP-only secure session cookies
+ sameSite: 'lax' configuration
+ CSRF token validation
+ Session timeout (30 minutes idle)
+ Password strength validation (min 12 chars, special chars, numbers)
+ Rate limiting on login attempts (5 max per 15 min)
+Encryption
+ AES-256-GCM for all private keys and seeds
+ PBKDF2 key derivation (100,000+ iterations)
+ Secure random generation (crypto.randomBytes)
+ Keypair zeroization after use
+ No private keys in logs or error messages
+Blockchain Security
+ Transaction replay protection (nonce + timestamp)
+ Wallet mutex locking for concurrent transfers
+ Balance validation before transfers
+ Gas estimation with 20% buffer
+ Transaction timeout handling (30 seconds)
+ Signature verification for all signed messages
+Input Validation
+ Zod schemas for all form inputs
+ Address checksum validation (Solana base58, STRK felt)
+ Amount validation (reject scientific notation, max 18 decimals)
+ SQL injection prevention (Drizzle ORM only)
+ XSS protection (sanitize user inputs)
+ File upload validation (type, size, malware scan)
+API Security
+ CORS configuration (whitelist production domain)
+ Rate limiting (100 requests per minute per IP)
+ Request size limits (10MB max)
+ JWT token expiration (if using JWT in addition to sessions)
+ API key rotation for external services
+📊 DATABASE SCHEMA OVERVIEW
+Core Tables (Required)
+-- Users & Authentication
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  zk_id TEXT UNIQUE NOT NULL,
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  encrypted_keypair TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT NOW(),
+  last_login TIMESTAMP
+);
+-- Sessions (connect-pg-simple)
+CREATE TABLE session (
+  sid VARCHAR PRIMARY KEY,
+  sess JSON NOT NULL,
+  expire TIMESTAMP NOT NULL
+);
+-- Wallets
+CREATE TABLE wallets (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  wallet_id TEXT UNIQUE NOT NULL,
+  chain TEXT NOT NULL,
+  encrypted_seed TEXT NOT NULL,
+  encrypted_private_key TEXT NOT NULL,
+  public_key TEXT NOT NULL,
+  address TEXT NOT NULL,
+  account_type TEXT,
+  derivation_path TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+-- Transfers
+CREATE TABLE transfers (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id),
+  wallet_id TEXT REFERENCES wallets(wallet_id),
+  mode TEXT NOT NULL,
+  chain TEXT NOT NULL,
+  from_address TEXT NOT NULL,
+  to_address TEXT NOT NULL,
+  amount NUMERIC(20, 10),
+  encrypted_amount TEXT,
+  tx_hash TEXT UNIQUE,
+  status TEXT NOT NULL,
+  gas_used NUMERIC(20, 10),
+  memo TEXT,
+  encrypted_memo TEXT,
+  proof_hash TEXT,
+  nonce TEXT,
+  timestamp TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+-- ZK Proofs
+CREATE TABLE zk_proofs (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id),
+  proof_hash TEXT UNIQUE NOT NULL,
+  proof_type TEXT NOT NULL,
+  chain TEXT NOT NULL,
+  status TEXT NOT NULL,
+  circuit_metadata JSONB,
+  public_inputs JSONB,
+  proof_points JSONB,
+  tx_hash TEXT,
+  expires_at TIMESTAMP,
+  verified_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+-- Oracles (NEW)
+CREATE TABLE oracles (
+  id SERIAL PRIMARY KEY,
+  oracle_id TEXT UNIQUE NOT NULL,
+  provider_user_id INTEGER REFERENCES users(id),
+  name TEXT NOT NULL,
+  description TEXT,
+  model_type TEXT NOT NULL,
+  endpoint TEXT NOT NULL,
+  price_per_query NUMERIC(10, 6) NOT NULL,
+  chain TEXT NOT NULL,
+  total_queries INTEGER DEFAULT 0,
+  avg_response_time INTEGER,
+  rating NUMERIC(3, 2) DEFAULT 0,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+-- Oracle Queries (NEW)
+CREATE TABLE oracle_queries (
+  id SERIAL PRIMARY KEY,
+  query_id TEXT UNIQUE NOT NULL,
+  user_id INTEGER REFERENCES users(id),
+  oracle_id TEXT REFERENCES oracles(oracle_id),
+  encrypted_input TEXT NOT NULL,
+  encrypted_output TEXT,
+  input_hash TEXT NOT NULL,
+  output_hash TEXT,
+  amount_paid NUMERIC(10, 6) NOT NULL,
+  status TEXT NOT NULL,
+  tx_hash TEXT,
+  proof_of_computation TEXT,
+  submitted_at TIMESTAMP DEFAULT NOW(),
+  completed_at TIMESTAMP
+);
+-- Datasets (NEW)
+CREATE TABLE datasets (
+  id SERIAL PRIMARY KEY,
+  dataset_id TEXT UNIQUE NOT NULL,
+  owner_user_id INTEGER REFERENCES users(id),
+  name TEXT NOT NULL,
+  description TEXT,
+  category TEXT NOT NULL,
+  record_count INTEGER NOT NULL,
+  encrypted_data TEXT NOT NULL,
+  schema JSONB NOT NULL,
+  sample_data JSONB,
+  price_per_query NUMERIC(10, 6) NOT NULL,
+  total_queries_sold INTEGER DEFAULT 0,
+  quality_score NUMERIC(3, 2) DEFAULT 0,
+  quality_proof_hash TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+-- Swaps
+CREATE TABLE swaps (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id),
+  wallet_id TEXT REFERENCES wallets(wallet_id),
+  from_token TEXT NOT NULL,
+  to_token TEXT NOT NULL,
+  from_amount NUMERIC(20, 10),
+  to_amount NUMERIC(20, 10),
+  encrypted_from_amount TEXT,
+  encrypted_to_amount TEXT,
+  is_private BOOLEAN DEFAULT FALSE,
+  price_impact NUMERIC(5, 2),
+  slippage NUMERIC(5, 2),
+  route JSONB,
+  tx_hash TEXT,
+  status TEXT NOT NULL,
+  proof_hash TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+-- Indexes for performance
+CREATE INDEX idx_wallets_user_id ON wallets(user_id);
+CREATE INDEX idx_transfers_user_id ON transfers(user_id);
+CREATE INDEX idx_transfers_tx_hash ON transfers(tx_hash);
+CREATE INDEX idx_proofs_user_id ON zk_proofs(user_id);
+CREATE INDEX idx_proofs_hash ON zk_proofs(proof_hash);
+CREATE INDEX idx_oracles_provider ON oracles(provider_user_id);
+CREATE INDEX idx_oracle_queries_user ON oracle_queries(user_id);
+CREATE INDEX idx_datasets_owner ON datasets(owner_user_id);
+
+🚀 DEVELOPMENT PHASES
+Phase 1: Foundation
+ Setup project structure (React + Vite + TypeScript)
+ Configure Tailwind with ZKEncrypt AI brand colors
+ Implement authentication system (zkID registration, login, sessions)
+ Database setup with Drizzle ORM
+ Basic UI components library (buttons, inputs, cards, modals)
+Phase 2: Wallet Infrastructure
+ Multi-blockchain wallet creation (SOL, ZEC, STRK)
+ BIP39 seed phrase generation and encryption
+ Real-time balance fetching from blockchains
+ Wallet management (list, delete, switch, backup)
+ Wallet dashboard UI with charts
+Phase 3: Transfer System
+ Standard transfer interface
+ Light Protocol ZK Compression integration (98% cost reduction)
+ Privacy Mode transfers with FHE
+ Transfer history dashboard
+ Transaction monitoring and notifications
+Phase 4: ZK Proofs
+ ZK proof generation system
+ Proof verification dashboard
+ Cross-chain proof support
+ Proof history and details pages
+Phase 5: DEX Integration
+ HoudiniSwap API integration
+ Swap interface with token selection
+ Private swap mode with encrypted amounts
+ Swap history and analytics
+Phase 6: Oracle Marketplace
+ Oracle marketplace UI
+ Oracle publishing for providers
+ Query submission with FHE encryption
+ Query results dashboard
+ Provider earnings tracking
+Phase 7: Data Marketplace
+ Dataset upload and encryption
+ Dataset marketplace UI
+ Query builder interface
+ Data sales analytics
+ Buyer purchase history
+Phase 8: Polish & Production
+ Mobile responsiveness testing
+ Performance optimization
+ Security audit
+ Error handling and edge cases
+ Documentation and help tooltips
+ Deployment configuration
+📝 CODE QUALITY STANDARDS
+TypeScript
+ Strict mode enabled
+ No any types (use unknown or proper types)
+ Proper interface/type definitions for all data
+ JSDoc comments for complex functions
+React
+ Functional components with hooks only
+ Custom hooks for reusable logic
+ Proper dependency arrays in useEffect
+ Memoization for expensive computations (useMemo, useCallback)
+ Error boundaries for component error handling
+File Structure
+client/
+├── src/
+│   ├── components/
+│   │   ├── auth/
+│   │   │   ├── LoginForm.tsx
+│   │   │   ├── RegisterForm.tsx
+│   │   │   └── zkIDDisplay.tsx
+│   │   ├── wallet/
+│   │   │   ├── WalletCard.tsx
+│   │   │   ├── CreateWalletWizard.tsx
+│   │   │   └── BalanceChart.tsx
+│   │   ├── transfer/
+│   │   │   ├── TransferForm.tsx
+│   │   │   ├── ModeSelector.tsx
+│   │   │   └── TransferHistory.tsx
+│   │   ├── proof/
+│   │   │   ├── ProofCard.tsx
+│   │   │   └── ProofDetails.tsx
+│   │   ├── oracle/
+│   │   │   ├── OracleCard.tsx
+│   │   │   ├── QueryForm.tsx
+│   │   │   └── ResultViewer.tsx
+│   │   ├── dataset/
+│   │   │   ├── DatasetCard.tsx
+│   │   │   ├── UploadWizard.tsx
+│   │   │   └── QueryBuilder.tsx
+│   │   ├── swap/
+│   │   │   ├── SwapInterface.tsx
+│   │   │   └── TokenSelector.tsx
+│   │   └── ui/
+│   │       ├── Button.tsx
+│   │       ├── Input.tsx
+│   │       ├── Card.tsx
+│   │       ├── Modal.tsx
+│   │       └── Badge.tsx
+│   ├── pages/
+│   │   ├── DashboardHome.tsx
+│   │   ├── Identity.tsx
+│   │   ├── Wallets.tsx
+│   │   ├── Transfers.tsx
+│   │   ├── Proofs.tsx
+│   │   ├── Swap.tsx
+│   │   ├── OracleMarketplace.tsx
+│   │   └── DataMarketplace.tsx
+│   ├── hooks/
+│   │   ├── useAuth.ts
+│   │   ├── useWallet.ts
+│   │   ├── useTransfer.ts
+│   │   └── useOracle.ts
+│   ├── lib/
+│   │   ├── crypto.ts (encryption utilities)
+│   │   ├── blockchain.ts (Solana, Starknet clients)
+│   │   └── validation.ts (Zod schemas)
+│   ├── styles/
+│   │   └── globals.css
+│   └── App.tsx
+server/
+├── routes/
+│   ├── auth.ts
+│   ├── wallets.ts
+│   ├── transfers.ts
+│   ├── proofs.ts
+│   ├── oracles.ts
+│   ├── datasets.ts
+│   └── swaps.ts
+├── db/
+│   ├── schema.ts (Drizzle schema)
+│   └── index.ts (database connection)
+├── middleware/
+│   ├── auth.ts (session verification)
+│   └── rateLimit.ts
+└── index.ts
+
+🎯 SUCCESS CRITERIA
+Functionality
+ All features from summary implemented
+ Real blockchain transactions (NO MOCK DATA)
+ Working authentication with sessions
+ Multi-chain wallet support (SOL, STRK, ZEC)
+ All three transfer modes functional
+ ZK proof generation and verification working
+ Oracle marketplace operational
+ Data marketplace operational
+ DEX integration functional
+Design
+ Strict adherence to ZKEncrypt AI brand guidelines
+ Dark theme with neon green accents
+ Orbitron for headings, Share Tech Mono for body
+ Mobile-responsive (320px to 1920px)
+ Smooth animations with Framer Motion
+ High contrast and accessibility
+Performance
+ Page load < 2 seconds
+ Lighthouse score > 90
+ No console errors
+ Optimized images and assets
+ Code splitting for routes
+Security
+ All checklist items completed
+ No exposed secrets in code
+ Proper error handling (no stack traces to user)
+ Rate limiting on all endpoints
+ Input validation on all forms
+Production Readiness
+ Environment variables configuration
+ Database migrations setup
+ Error logging (Sentry or similar)
+ Monitoring and analytics
+ Deployment scripts
+ README with setup instructions
+🚨 CRITICAL REQUIREMENTS (DO NOT SKIP)
+NO MOCK DATA: All transactions, balances, and data must be real from blockchain
+REAL ENCRYPTION: Use proper AES-256-GCM, not Base64 or fake encryption
+PRODUCTION DATABASE: PostgreSQL with proper schemas, not in-memory storage
+BRAND ADHERENCE: Strict use of #D2FD84 neon green and #000000 black only
+SECURITY FIRST: Never expose private keys, use bcrypt, secure cookies
+MOBILE FIRST: Design for mobile and scale up, not desktop-first
+NO LOREM IPSUM: All text must be real, professional, ZKEncrypt AI branded
+ACCESSIBILITY: Proper ARIA labels, keyboard navigation, screen reader support
+ERROR HANDLING: User-friendly error messages, never show stack traces
+TESTING: Manual testing of all user flows before marking complete
+📚 RESOURCES & REFERENCES
+Documentation Links
+Solana Web3.js: https://solana-labs.github.io/solana-web3.js/
+Starknet.js: https://www.starknetjs.com/
+Light Protocol (ZK Compression): https://www.lightprotocol.com/
+TFHE-rs (FHE): https://docs.zama.ai/tfhe-rs
+Drizzle ORM: https://orm.drizzle.team/
+Radix UI: https://www.radix-ui.com/
+Framer Motion: https://www.framer.com/motion/
+TanStack Query: https://tanstack.com/query/latest
+Design References
+ZKEncrypt AI Brand: Use Brand Assets page (/brand)
+Cyberpunk UI: Dark themes, neon accents, monospace fonts
+Web3 Dashboards: Phantom, Solflare, MetaMask (for wallet UX patterns)
+✅ FINAL CHECKLIST BEFORE DELIVERY
+ All 7 feature categories fully implemented
+ All database tables created with indexes
+ All API endpoints tested and working
+ All UI pages responsive on mobile/tablet/desktop
+ Brand guidelines strictly followed
+ No mock data anywhere in codebase
+ Security checklist 100% complete
+ Error handling on all user actions
+ Loading states for all async operations
+ Success/error toast notifications
+ Help tooltips on complex features
+ Clean console (no errors or warnings)
+ Code formatted and linted
+ Git commits with clear messages
+ README with setup and deployment instructions
+ Environment variables documented
+ Production deployment configured
+END OF PROMPT
+
+This comprehensive prompt contains everything needed to build a production-grade ZKEncrypt AI dashboard with all zkID features implemented as a visual web interface. Follow each section thoroughly and do not skip any requirements.
