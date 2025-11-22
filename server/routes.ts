@@ -233,9 +233,16 @@ export function registerRoutes(app: Express): Server {
       }
 
       // Decrypt wallet keys
-      const encryptedSeed = JSON.parse(wallet.encryptedSeed);
-      const encryptedPrivateKey = JSON.parse(wallet.encryptedPrivateKey);
-      const { privateKey } = decryptWalletKeys(encryptedSeed, encryptedPrivateKey, password);
+      let privateKey: string;
+      try {
+        const encryptedSeed = JSON.parse(wallet.encryptedSeed);
+        const encryptedPrivateKey = JSON.parse(wallet.encryptedPrivateKey);
+        const keys = decryptWalletKeys(encryptedSeed, encryptedPrivateKey, password);
+        privateKey = keys.privateKey;
+      } catch (error) {
+        console.error("Failed to decrypt wallet keys:", error);
+        return res.status(401).json({ error: "Invalid password - unable to decrypt wallet" });
+      }
 
       let transfer;
       let txHash: string | undefined;
