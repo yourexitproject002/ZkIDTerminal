@@ -224,15 +224,10 @@ export default function TransfersPage() {
   };
 
   const getModeBadge = (mode: string) => {
-    const colors: Record<string, string> = {
-      STANDARD: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-      "ZK-COMPRESSED": "bg-purple-500/10 text-purple-500 border-purple-500/20",
-      CONFIDENTIAL: "bg-primary/10 text-primary border-primary/20",
-    };
     return (
       <Badge 
         variant="outline" 
-        className={colors[mode]}
+        className="bg-primary/10 text-primary border-primary/20"
         data-testid={`badge-mode-${mode.toLowerCase()}`}
       >
         {mode}
@@ -605,7 +600,10 @@ export default function TransfersPage() {
                   <div className="text-right">
                     <p className="font-heading font-bold" data-testid={`text-transfer-amount-${transfer.id}`}>
                       {transfer.mode === "CONFIDENTIAL" ? (
-                        <span className="text-primary">🔒 Encrypted</span>
+                        <span className="text-primary flex items-center gap-1">
+                          <Shield className="h-4 w-4" />
+                          Encrypted
+                        </span>
                       ) : (
                         `${transfer.amount} ${transfer.chain}`
                       )}
