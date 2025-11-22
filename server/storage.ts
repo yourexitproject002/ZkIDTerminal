@@ -39,6 +39,7 @@ export interface IStorage {
   getWallet(walletId: string): Promise<Wallet | undefined>;
   getUserWallets(userId: number): Promise<Wallet[]>;
   deleteWallet(walletId: string): Promise<void>;
+  updateWalletCompressedMint(walletId: string, compressedMint: string): Promise<void>;
   
   // Wallet Balances
   createWalletBalance(balance: InsertWalletBalance): Promise<WalletBalance>;
@@ -171,6 +172,13 @@ export class DatabaseStorage implements IStorage {
   async deleteWallet(walletId: string): Promise<void> {
     await db
       .delete(wallets)
+      .where(eq(wallets.walletId, walletId));
+  }
+
+  async updateWalletCompressedMint(walletId: string, compressedMint: string): Promise<void> {
+    await db
+      .update(wallets)
+      .set({ compressedMint })
       .where(eq(wallets.walletId, walletId));
   }
 

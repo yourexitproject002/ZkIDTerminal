@@ -14,6 +14,7 @@ import {
   getBalanceForChain,
   sendSolanaTransfer,
   sendCompressedSolanaTransfer,
+  createCompressedMint,
   generateEd25519Proof,
   verifyEd25519Proof,
   encryptTransferAmount,
@@ -126,6 +127,7 @@ export function registerRoutes(app: Express): Server {
         publicKey: w.publicKey,
         accountType: w.accountType,
         derivationPath: w.derivationPath,
+        compressedMint: w.compressedMint,
         createdAt: w.createdAt,
       }));
 
@@ -209,6 +211,69 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Create compressed mint for ZK-COMPRESSED transfers
+  app.post("/api/wallets/:walletId/compressed-mint", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = (req.user as any).id;
+      const { walletId } = req.params;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ error: "Password is required" });
+      }
+
+      // Get wallet
+      const wallet = await storage.getWallet(walletId);
+      if (!wallet || wallet.userId !== userId) {
+        return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      // Only SOL wallets support compressed mints
+      if (wallet.chain !== "SOL") {
+        return res.status(400).json({ 
+          error: "Compressed mints only supported for Solana",
+          message: "ZK-COMPRESSED transfers are currently only available for SOL wallets."
+        });
+      }
+
+      // Check if wallet already has a compressed mint
+      if (wallet.compressedMint) {
+        return res.status(400).json({ 
+          error: "Compressed mint already exists",
+          message: "This wallet already has a compressed mint configured.",
+          compressedMint: wallet.compressedMint
+        });
+      }
+
+      // Decrypt wallet keys
+      let privateKey: Uint8Array;
+      try {
+        const encryptedSeed = JSON.parse(wallet.encryptedSeed);
+        const encryptedPrivateKey = JSON.parse(wallet.encryptedPrivateKey);
+        const keys = decryptWalletKeys(encryptedSeed, encryptedPrivateKey, password);
+        privateKey = keys.privateKey;
+      } catch (error) {
+        console.error("Failed to decrypt wallet keys:", error);
+        return res.status(401).json({ error: "Invalid password - unable to decrypt wallet" });
+      }
+
+      // Create compressed mint using Light Protocol
+      const compressedMint = await createCompressedMint(privateKey);
+
+      // Update wallet with compressed mint
+      await storage.updateWalletCompressedMint(walletId, compressedMint);
+
+      res.json({
+        walletId: wallet.walletId,
+        compressedMint,
+        message: "Compressed mint created successfully. You can now use ZK-COMPRESSED transfer mode for 98% cost reduction."
+      });
+    } catch (error) {
+      console.error("Error creating compressed mint:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to create compressed mint" });
+    }
+  });
+
   // ============================================================================
   // TRANSFER ROUTES
   // ============================================================================
@@ -285,36 +350,37 @@ export function registerRoutes(app: Express): Server {
 
       } else if (mode === "ZK-COMPRESSED") {
         // ZK-Compressed transfer using Light Protocol for 98% cost reduction
-        if (wallet.chain === "SOL") {
-          // Check if wallet has a compressed mint configured
-          if (!wallet.compressedMint) {
-            return res.status(400).json({ 
-              error: "Compressed mint not configured",
-              message: "This wallet doesn't have a Light Protocol compressed token mint configured. Please use STANDARD mode or contact support to set up compressed transfers.",
-              hint: "Compressed transfers reduce costs by 98% but require initial mint setup."
-            });
-          }
+        // Validate chain first
+        if (wallet.chain !== "SOL") {
+          return res.status(400).json({ 
+            error: "Compressed transfers only supported for Solana",
+            message: `ZK-COMPRESSED mode is currently only available for SOL wallets. Your wallet is ${wallet.chain}. Please use STANDARD mode.`
+          });
+        }
 
-          // Transfer using Light Protocol with wallet's compressed mint
-          try {
-            txHash = await sendCompressedSolanaTransfer(
-              privateKey, 
-              toAddress, 
-              parseFloat(amount),
-              wallet.compressedMint // Pass the wallet's compressed mint address
-            );
-          } catch (compressionError: any) {
-            console.error("Compressed transfer error:", compressionError);
-            return res.status(500).json({ 
-              error: "Compressed transfer failed",
-              message: compressionError.message || "Failed to execute compressed transfer",
-              hint: "Please verify your compressed mint is valid and you have sufficient balance."
-            });
-          }
-        } else {
-          return res.status(501).json({ 
-            error: `${wallet.chain} compressed transfers not yet implemented`,
-            message: `ZK-Compressed transfers currently only supported for SOL. Use STANDARD mode for ${wallet.chain}.`
+        // Validate compressed mint exists BEFORE calling blockchain functions
+        if (!wallet.compressedMint) {
+          return res.status(400).json({ 
+            error: "Compressed mint not configured",
+            message: "This wallet doesn't have a Light Protocol compressed token mint configured. Please create a compressed mint first via the setup dialog in the UI.",
+            hint: "Compressed transfers reduce costs by 98% but require one-time mint setup."
+          });
+        }
+
+        // Execute compressed transfer with wallet's compressed mint
+        try {
+          txHash = await sendCompressedSolanaTransfer(
+            privateKey, 
+            toAddress, 
+            parseFloat(amount),
+            wallet.compressedMint
+          );
+        } catch (compressionError: any) {
+          console.error("Compressed transfer error:", compressionError);
+          return res.status(500).json({ 
+            error: "Compressed transfer failed",
+            message: compressionError.message || "Failed to execute compressed transfer",
+            hint: "Please verify your compressed mint is valid and you have sufficient balance."
           });
         }
 

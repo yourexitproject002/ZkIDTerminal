@@ -223,15 +223,18 @@ export async function sendCompressedSolanaTransfer(
     const { createRpc } = await import("@lightprotocol/stateless.js");
     const { transfer } = await import("@lightprotocol/compressed-token");
     
-    // Setup RPC connection (use Helius for devnet/mainnet or local for testing)
-    const RPC_ENDPOINT = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+    // Setup RPC connection with Helius
+    const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
+    if (!HELIUS_API_KEY) {
+      throw new Error("HELIUS_API_KEY not configured. Please add your Helius API key to enable compressed transfers.");
+    }
+    
+    const RPC_ENDPOINT = `https://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY}`;
     const connection = createRpc(RPC_ENDPOINT, RPC_ENDPOINT, RPC_ENDPOINT);
     
     const fromKeypair = Keypair.fromSecretKey(fromPrivateKey);
     const toPublicKey = new PublicKey(toAddress);
     
-    // If no mint address provided, assume SOL transfer (need compressed SOL mint)
-    // For now, throw error as compressed SOL requires additional setup
     if (!mintAddress) {
       throw new Error("Compressed SOL transfers require mint address. Please create a compressed token mint first.");
     }
@@ -247,13 +250,48 @@ export async function sendCompressedSolanaTransfer(
       fromKeypair,
       mintPublicKey,
       transferAmount,
-      fromKeypair, // sender
-      toPublicKey  // recipient
+      fromKeypair,
+      toPublicKey
     );
     
     return signature;
   } catch (error) {
     console.error("Error sending compressed transfer:", error);
+    throw error;
+  }
+}
+
+export async function createCompressedMint(
+  authorityPrivateKey: Uint8Array
+): Promise<string> {
+  try {
+    // Import Light Protocol SDK
+    const { createRpc } = await import("@lightprotocol/stateless.js");
+    const { createMint } = await import("@lightprotocol/compressed-token");
+    
+    // Setup RPC connection with Helius
+    const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
+    if (!HELIUS_API_KEY) {
+      throw new Error("HELIUS_API_KEY not configured. Please add your Helius API key to enable compressed mints.");
+    }
+    
+    const RPC_ENDPOINT = `https://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY}`;
+    const connection = createRpc(RPC_ENDPOINT, RPC_ENDPOINT, RPC_ENDPOINT);
+    
+    const authorityKeypair = Keypair.fromSecretKey(authorityPrivateKey);
+    
+    // Create compressed token mint with Light Protocol
+    // Decimals: 9 (same as SOL for compatibility)
+    const { mint } = await createMint(
+      connection,
+      authorityKeypair,
+      authorityKeypair.publicKey,
+      9
+    );
+    
+    return mint.toBase58();
+  } catch (error) {
+    console.error("Error creating compressed mint:", error);
     throw error;
   }
 }

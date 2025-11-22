@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Shield, Zap, Send, Loader2, ExternalLink } from "lucide-react";
+import { Shield, Zap, Send, Loader2, ExternalLink, AlertCircle, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { type Wallet, type Transfer } from "@shared/schema";
@@ -61,7 +63,10 @@ const transferModes = [
 
 export default function TransfersPage() {
   const [selectedMode, setSelectedMode] = useState<"STANDARD" | "ZK-COMPRESSED" | "CONFIDENTIAL">("STANDARD");
-  const { toast } = useToast();
+  const [setupMintDialogOpen, setSetupMintDialogOpen] = useState(false);
+  const [mintPassword, setMintPassword] = useState("");
+  const [mintRefreshPending, setMintRefreshPending] = useState(false);
+  const { toast} = useToast();
   const queryClient = useQueryClient();
 
   const form = useForm<TransferFormData>({
@@ -82,6 +87,89 @@ export default function TransfersPage() {
 
   const { data: transfers, isLoading: transfersLoading } = useQuery<Transfer[]>({
     queryKey: ["/api/transfers"],
+  });
+
+  const selectedWallet = wallets?.find(w => w.walletId === form.watch("walletId"));
+  const needsCompressedMint = selectedMode === "ZK-COMPRESSED" && 
+                               selectedWallet && 
+                               selectedWallet.chain === "SOL" && 
+                               !selectedWallet.compressedMint;
+
+  const createCompressedMintMutation = useMutation({
+    mutationFn: async ({ walletId, password }: { walletId: string; password: string }) => {
+      setMintRefreshPending(true);
+      const response = await apiRequest("POST", `/api/wallets/${walletId}/compressed-mint`, { password });
+      return response.json();
+    },
+    onSuccess: async (data, variables) => {
+      // Keep refreshing flag true until we confirm compressedMint exists
+      let retries = 0;
+      const maxRetries = 3;
+      
+      while (retries < maxRetries) {
+        try {
+          // Fetch fresh wallet data with explicit queryFn
+          const freshWallets = await queryClient.fetchQuery<Wallet[]>({ 
+            queryKey: ["/api/wallets"],
+            queryFn: async () => {
+              const response = await fetch("/api/wallets", {
+                credentials: "include",
+              });
+              if (!response.ok) {
+                throw new Error("Failed to fetch wallets");
+              }
+              return response.json();
+            },
+          });
+          
+          // Find the updated wallet from fresh data
+          const freshWallet = freshWallets.find(w => w.walletId === variables.walletId);
+          
+          if (freshWallet?.compressedMint) {
+            // Only clear mintRefreshPending after confirming compressedMint exists
+            setMintRefreshPending(false);
+            setSetupMintDialogOpen(false);
+            setMintPassword("");
+            toast({
+              title: "Compressed Mint Created",
+              description: "You can now use ZK-COMPRESSED transfers for 98% cost reduction!",
+            });
+            return; // Exit successfully
+          } else if (retries < maxRetries - 1) {
+            // Retry after a short delay
+            await new Promise(resolve => setTimeout(resolve, 500));
+            retries++;
+          } else {
+            // Final retry failed - clear flag and show error
+            setMintRefreshPending(false);
+            console.error("Compressed mint created but not found in refreshed wallet data after retries");
+            toast({
+              title: "Mint Created - Verification Failed",
+              description: "Compressed mint was created but couldn't be verified. Please refresh the page to continue.",
+              variant: "destructive",
+            });
+            return;
+          }
+        } catch (error) {
+          setMintRefreshPending(false);
+          console.error("Error refreshing wallet data:", error);
+          toast({
+            title: "Refresh Failed",
+            description: "Compressed mint created but failed to refresh wallet data. Please refresh the page.",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+    },
+    onError: (error: any) => {
+      setMintRefreshPending(false);
+      toast({
+        title: "Failed to Create Mint",
+        description: error.message || "Failed to create compressed mint",
+        variant: "destructive",
+      });
+    },
   });
 
   const createTransferMutation = useMutation({
@@ -110,6 +198,17 @@ export default function TransfersPage() {
   });
 
   const onSubmit = (data: TransferFormData) => {
+    // Block submission if compressed mint setup is required OR if mint refresh is pending
+    if (needsCompressedMint || mintRefreshPending) {
+      if (needsCompressedMint && !mintRefreshPending) {
+        toast({
+          title: "Setup Required",
+          description: "Please create a compressed mint for this wallet before using ZK-COMPRESSED mode.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
     createTransferMutation.mutate({ ...data, mode: selectedMode });
   };
 
@@ -247,6 +346,89 @@ export default function TransfersPage() {
                       )}
                     />
 
+                    {needsCompressedMint && (
+                      <Alert className="border-primary/20 bg-primary/5" data-testid="alert-compressed-mint-setup">
+                        <Sparkles className="h-4 w-4 text-primary" />
+                        <AlertTitle className="font-heading">Setup Required: Compressed Mint</AlertTitle>
+                        <AlertDescription className="font-mono text-sm space-y-2">
+                          <p>
+                            This wallet needs a Light Protocol compressed token mint to enable ZK-COMPRESSED transfers.
+                            This one-time setup unlocks 98% cost reduction for all future transfers.
+                          </p>
+                          <Dialog open={setupMintDialogOpen} onOpenChange={setSetupMintDialogOpen}>
+                            <DialogTrigger asChild>
+                              <Button 
+                                variant="default" 
+                                size="sm" 
+                                className="mt-2"
+                                data-testid="button-setup-compressed-mint"
+                              >
+                                <Sparkles className="h-4 w-4 mr-2" />
+                                Setup Compressed Mint
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="font-mono">
+                              <DialogHeader>
+                                <DialogTitle className="font-heading">Create Compressed Mint</DialogTitle>
+                                <DialogDescription>
+                                  Enter your password to create a Light Protocol compressed token mint for this wallet.
+                                  This enables ZK-COMPRESSED transfers with 98% cost reduction.
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="space-y-4">
+                                <div>
+                                  <label className="text-sm font-medium">Password</label>
+                                  <Input
+                                    type="password"
+                                    value={mintPassword}
+                                    onChange={(e) => setMintPassword(e.target.value)}
+                                    placeholder="Enter your wallet password"
+                                    className="mt-1"
+                                    data-testid="input-mint-password"
+                                  />
+                                </div>
+                              </div>
+                              <DialogFooter>
+                                <Button 
+                                  variant="outline" 
+                                  onClick={() => {
+                                    setSetupMintDialogOpen(false);
+                                    setMintPassword("");
+                                  }}
+                                  data-testid="button-cancel-mint"
+                                >
+                                  Cancel
+                                </Button>
+                                <Button 
+                                  onClick={() => {
+                                    if (!selectedWallet) return;
+                                    createCompressedMintMutation.mutate({
+                                      walletId: selectedWallet.walletId,
+                                      password: mintPassword,
+                                    });
+                                  }}
+                                  disabled={!mintPassword || createCompressedMintMutation.isPending}
+                                  data-testid="button-confirm-mint"
+                                >
+                                  {createCompressedMintMutation.isPending ? (
+                                    <>
+                                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                      Creating Mint...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Sparkles className="h-4 w-4 mr-2" />
+                                      Create Mint
+                                    </>
+                                  )}
+                                </Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
                     <FormField
                       control={form.control}
                       name="toAddress"
@@ -345,13 +527,18 @@ export default function TransfersPage() {
                     <Button 
                       type="submit" 
                       className="w-full font-heading"
-                      disabled={createTransferMutation.isPending}
+                      disabled={createTransferMutation.isPending || needsCompressedMint || mintRefreshPending}
                       data-testid="button-submit-transfer"
                     >
                       {createTransferMutation.isPending ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                           Processing Transfer...
+                        </>
+                      ) : needsCompressedMint ? (
+                        <>
+                          <AlertCircle className="mr-2 h-4 w-4" />
+                          Setup Compressed Mint First
                         </>
                       ) : (
                         <>

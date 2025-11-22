@@ -408,6 +408,8 @@ export type User = typeof users.$inferSelect;
 export const insertWalletSchema = createInsertSchema(wallets).omit({
   id: true,
   createdAt: true,
+}).extend({
+  compressedMint: z.string().optional().nullable(),
 });
 
 export const selectWalletSchema = createSelectSchema(wallets);
