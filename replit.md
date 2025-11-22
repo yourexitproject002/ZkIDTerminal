@@ -1,0 +1,113 @@
+# ZKEncrypt AI Dashboard
+
+## Overview
+
+ZKEncrypt AI Dashboard is a production-grade Web3 DApp that provides a privacy-preserving blockchain interface with zero-knowledge proof capabilities. The application enables users to manage multiple blockchain wallets (Solana, Starknet, Zcash), perform encrypted transfers with various privacy modes, and interact with AI oracles and encrypted datasets. The dashboard features a cyberpunk-themed UI with dark-first design, neon green accents, and terminal-inspired aesthetics.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & Build System**
+- React 18+ with TypeScript for type-safe component development
+- Vite as the build tool for fast development and optimized production builds
+- Wouter for lightweight client-side routing instead of React Router
+- Component architecture follows a modular pattern with separate pages, layouts, and UI components
+
+**State Management Strategy**
+- TanStack Query (React Query) handles all server state with automatic caching and refetching
+- React hooks (useState, useContext) manage local UI state
+- Custom AuthContext provides global authentication state via React Context API
+- No Redux or similar state management libraries - keeps state management simple and co-located
+
+**UI Component System**
+- Radix UI primitives provide accessible, unstyled components as foundation
+- Custom styling applied using Tailwind CSS - no pre-styled shadcn components used
+- Design system enforces strict cyberpunk color palette (neon green #D2FD84, black backgrounds, white text)
+- Typography uses Orbitron for headings/technical text and Share Tech Mono for body/code
+- Glassmorphism effects achieved through backdrop blur and semi-transparent backgrounds
+
+**Form Handling**
+- React Hook Form manages form state and validation logic
+- Zod schemas provide runtime type validation for all form inputs
+- @hookform/resolvers integrates Zod with React Hook Form
+- Validation happens on client-side before API submission
+
+### Backend Architecture
+
+**Server Framework**
+- Express.js handles HTTP routing and middleware
+- Separate entry points for development (index-dev.ts with Vite middleware) and production (index-prod.ts with static serving)
+- TypeScript throughout for type safety across frontend and backend
+
+**Authentication & Security**
+- Passport.js with Local Strategy for username/password authentication
+- Express-session with PostgreSQL session store for persistent sessions
+- Scrypt password hashing with salt for secure credential storage
+- Rate limiting on API routes (100 requests per 15 minutes) and stricter limits on auth endpoints
+- Helmet.js adds security headers including CSP
+- HTTPS-only cookies in production with httpOnly, sameSite, and secure flags
+
+**Cryptography Implementation**
+- Custom crypto module uses AES-256-GCM for wallet encryption
+- PBKDF2 key derivation (100,000 iterations) from user passwords
+- Ed25519 keypairs for zero-knowledge identity (zkID)
+- BIP39 mnemonic generation for wallet recovery
+- BIP32 HD wallet derivation for multi-chain support
+- Separate derivation paths for Solana (m/44'/501'/x'/0'), Starknet, and Zcash
+
+**Blockchain Integration**
+- @solana/web3.js for Solana blockchain interactions
+- Connection to Solana mainnet via configurable RPC endpoint
+- Wallet derivation from BIP39 seeds for multiple chains
+- Balance fetching and transaction construction/signing
+- Zero-knowledge proof generation for transfers (Ed25519 signatures)
+- FHE (Fully Homomorphic Encryption) support for confidential amounts
+
+### Data Storage
+
+**Database System**
+- PostgreSQL as primary database (via Neon serverless)
+- Drizzle ORM for type-safe database queries and migrations
+- WebSocket connection pooling for serverless environments
+- Schema-first approach with shared types between frontend/backend
+
+**Data Model**
+- Users table stores zkID, username, hashed passwords, and encrypted Ed25519 keypairs
+- Wallets table contains encrypted seeds, private keys, and public addresses per blockchain
+- Transfers table tracks all transactions with optional ZK proofs and encrypted amounts
+- ZkProofs table stores identity and transaction proofs with verification status
+- CrossChainProofs enable multi-chain transaction verification
+- Oracle/Dataset tables support AI marketplace with encrypted queries and micropayments
+- Session store uses connect-pg-simple for PostgreSQL-backed sessions
+
+**Encryption Strategy**
+- User passwords never stored - only scrypt hashes
+- Wallet seeds and private keys encrypted with user-derived keys (not stored passwords)
+- Each encrypted field includes IV, auth tag, and salt for AES-GCM
+- zkID keypairs encrypted at rest but used for signing proofs
+- FHE allows computation on encrypted transfer amounts without decryption
+
+### External Dependencies
+
+**Blockchain Networks**
+- Solana mainnet (https://api.mainnet-beta.solana.com) for SOL transfers and SPL tokens
+- Starknet support planned for STRK transactions
+- Zcash support planned for shielded ZEC transfers
+- Light Protocol for ZK-compressed transfers (98% cost reduction)
+
+**Third-Party Services**
+- Neon Database provides serverless PostgreSQL hosting
+- Google Fonts serves Orbitron and Share Tech Mono typography
+- No external analytics or tracking services
+
+**Key Libraries**
+- @noble/curves and @noble/hashes for cryptographic primitives
+- @scure/bip32 and @scure/bip39 for HD wallet derivation
+- tweetnacl for Ed25519 signatures
+- Framer Motion for UI animations (if added)
+- Lucide React for icon system
