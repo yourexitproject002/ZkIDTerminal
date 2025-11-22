@@ -5,8 +5,6 @@ import {
   Send,
   FileCheck2,
   Repeat2,
-  Brain,
-  Database,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -32,8 +30,6 @@ const menuItems = [
   { title: "Transfers", url: "/transfers", icon: Send },
   { title: "ZK Proofs", url: "/proofs", icon: FileCheck2 },
   { title: "DEX Swap", url: "/swap", icon: Repeat2 },
-  { title: "Oracle Market", url: "/oracles", icon: Brain },
-  { title: "Data Market", url: "/datasets", icon: Database },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

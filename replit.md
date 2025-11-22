@@ -2,7 +2,7 @@
 
 ## Overview
 
-ZKEncrypt AI Dashboard is a production-grade Web3 DApp that provides a privacy-preserving blockchain interface with zero-knowledge proof capabilities. The application enables users to manage multiple blockchain wallets (Solana, Starknet, Zcash), perform encrypted transfers with various privacy modes, and interact with AI oracles and encrypted datasets. The dashboard features a cyberpunk-themed UI with dark-first design, neon green accents, and terminal-inspired aesthetics.
+ZKEncrypt AI Dashboard is a production-grade Web3 DApp that provides a privacy-preserving blockchain interface with zero-knowledge proof capabilities. The application enables users to manage multiple blockchain wallets (Solana, Starknet, Zcash), perform encrypted transfers with various privacy modes (STANDARD, ZK-COMPRESSED, CONFIDENTIAL), and execute private DEX swaps. The dashboard features a cyberpunk-themed UI with dark-first design, neon green accents, and terminal-inspired aesthetics.
 
 ## User Preferences
 
@@ -78,11 +78,11 @@ Preferred communication style: Simple, everyday language.
 
 **Data Model**
 - Users table stores zkID, username, hashed passwords, and encrypted Ed25519 keypairs
-- Wallets table contains encrypted seeds, private keys, and public addresses per blockchain
-- Transfers table tracks all transactions with optional ZK proofs and encrypted amounts
+- Wallets table contains encrypted seeds, private keys, and public addresses per blockchain (with compressedMint for ZK-COMPRESSED mode)
+- Transfers table tracks all transactions with 3 modes: STANDARD (direct), ZK-COMPRESSED (98% cost reduction), CONFIDENTIAL (FHE encrypted)
 - ZkProofs table stores identity and transaction proofs with verification status
 - CrossChainProofs enable multi-chain transaction verification
-- Oracle/Dataset tables support AI marketplace with encrypted queries and micropayments
+- Swaps table tracks DEX swaps with private/public modes and encrypted amounts
 - Session store uses connect-pg-simple for PostgreSQL-backed sessions
 
 **Encryption Strategy**
