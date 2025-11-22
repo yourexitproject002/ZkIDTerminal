@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Plus, Copy, Trash2, RefreshCw, ExternalLink } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertTriangle } from "lucide-react";
+import { Plus, Copy, Trash2, RefreshCw, ExternalLink, Eye, FileUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { type Wallet } from "@shared/schema";
 import CreateWalletWizard from "@/components/wallet/create-wallet-wizard";
+import ImportWalletDialog from "@/components/wallet/import-wallet-dialog";
 
 interface WalletWithBalance extends Wallet {
   balance?: number;
@@ -16,7 +22,10 @@ interface WalletWithBalance extends Wallet {
 
 export default function WalletsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
+  const [deletePassword, setDeletePassword] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -48,8 +57,8 @@ export default function WalletsPage() {
 
   // Delete wallet mutation
   const deleteWalletMutation = useMutation({
-    mutationFn: async (walletId: string) => {
-      const response = await apiRequest("DELETE", `/api/wallets/${walletId}`);
+    mutationFn: async ({ walletId, password }: { walletId: string; password: string }) => {
+      const response = await apiRequest("DELETE", `/api/wallets/${walletId}`, { password });
       return response.json();
     },
     onSuccess: () => {
@@ -58,6 +67,9 @@ export default function WalletsPage() {
         title: "Wallet Deleted",
         description: "Wallet has been removed successfully",
       });
+      setIsDeleteOpen(false);
+      setSelectedWallet(null);
+      setDeletePassword("");
     },
     onError: (error: any) => {
       toast({
@@ -67,6 +79,26 @@ export default function WalletsPage() {
       });
     },
   });
+
+  const handleDeleteClick = (walletId: string) => {
+    setSelectedWallet(walletId);
+    setIsDeleteOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deletePassword.trim()) {
+      toast({
+        title: "Password Required",
+        description: "Please enter your password to delete wallet",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (selectedWallet) {
+      deleteWalletMutation.mutate({ walletId: selectedWallet, password: deletePassword });
+    }
+  };
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -106,16 +138,24 @@ export default function WalletsPage() {
           </p>
         </div>
 
-        <Button onClick={() => setIsCreateOpen(true)} className="font-heading" data-testid="button-add-wallet">
-          <Plus className="mr-2 h-4 w-4" />
-          Add Wallet
-        </Button>
+        <div className="flex gap-3">
+          <Button onClick={() => setIsCreateOpen(true)} className="font-heading" data-testid="button-add-wallet">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Wallet
+          </Button>
+          <Button variant="outline" onClick={() => setIsImportOpen(true)} className="font-heading" data-testid="button-import-wallet">
+            <FileUp className="mr-2 h-4 w-4" />
+            Import Wallet
+          </Button>
+        </div>
 
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogContent className="bg-black border-white/10 max-w-2xl max-h-[90vh] overflow-y-auto">
             <CreateWalletWizard onClose={() => setIsCreateOpen(false)} />
           </DialogContent>
         </Dialog>
+
+        <ImportWalletDialog open={isImportOpen} onClose={() => setIsImportOpen(false)} />
       </div>
 
       {walletsLoading && (
@@ -196,7 +236,7 @@ export default function WalletsPage() {
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8 hover:text-destructive"
-                      onClick={() => deleteWalletMutation.mutate(wallet.walletId)}
+                      onClick={() => handleDeleteClick(wallet.walletId)}
                       data-testid={`button-delete-${wallet.walletId}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -259,12 +299,78 @@ export default function WalletsPage() {
                       {new Date(wallet.createdAt).toLocaleDateString()}
                     </p>
                   </div>
+
+                  <Link href={`/wallets/${wallet.walletId}`}>
+                    <Button variant="outline" className="w-full font-heading mt-4" data-testid={`button-view-details-${wallet.walletId}`}>
+                      <Eye className="h-4 w-4 mr-2" />
+                      View Details
+                    </Button>
+                  </Link>
                 </div>
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      <Dialog open={isDeleteOpen} onOpenChange={(open) => {
+        setIsDeleteOpen(open);
+        if (!open) {
+          setSelectedWallet(null);
+          setDeletePassword("");
+        }
+      }}>
+        <DialogContent className="bg-black border-white/10" data-testid="dialog-delete-wallet">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl text-destructive">Delete Wallet</DialogTitle>
+            <DialogDescription className="font-mono text-muted-foreground">
+              This action cannot be undone. Please enter your password to confirm deletion.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <Alert variant="destructive" data-testid="alert-delete-warning">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="font-mono text-sm">
+                <strong>Warning:</strong> Make sure you have backed up your wallet's seed phrase. Once deleted, you cannot recover this wallet without it.
+              </AlertDescription>
+            </Alert>
+
+            <div className="space-y-2">
+              <Label htmlFor="delete-password" className="font-mono">
+                Password <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="delete-password"
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Enter your password"
+                className="font-mono"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleConfirmDelete();
+                }}
+                data-testid="input-delete-password"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setIsDeleteOpen(false)} className="font-heading" data-testid="button-cancel-delete">
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleteWalletMutation.isPending}
+              className="font-heading"
+              data-testid="button-confirm-delete"
+            >
+              {deleteWalletMutation.isPending ? "Deleting..." : "Delete Wallet"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

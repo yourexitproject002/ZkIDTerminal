@@ -13,6 +13,7 @@ import RegisterPage from "@/pages/register-page";
 import DashboardHome from "@/pages/dashboard-home";
 import IdentityPage from "@/pages/identity-page";
 import WalletsPage from "@/pages/wallets-page";
+import WalletDetailsPage from "@/pages/wallet-details-page";
 import TransfersPage from "@/pages/transfers-page";
 import ProofsPage from "@/pages/proofs-page";
 import ProofDetailsPage from "@/pages/proof-details-page";
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/register" component={RegisterPage} />
       <ProtectedRoute path="/" component={DashboardHome} />
       <ProtectedRoute path="/identity" component={IdentityPage} />
+      <ProtectedRoute path="/wallets/:walletId" component={WalletDetailsPage} />
       <ProtectedRoute path="/wallets" component={WalletsPage} />
       <ProtectedRoute path="/transfers" component={TransfersPage} />
       <ProtectedRoute path="/proofs/:proofHash" component={ProofDetailsPage} />

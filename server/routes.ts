@@ -20,6 +20,7 @@ import {
   encryptTransferAmount,
   encryptMemo,
 } from "./lib/blockchain";
+import { decrypt } from "./lib/crypto";
 import {
   insertWalletSchema,
   insertTransferSchema,
@@ -139,6 +140,81 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // Get individual wallet details with balance and history
+  app.get("/api/wallets/:walletId", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = (req.user as any).id;
+      const { walletId } = req.params;
+
+      const wallet = await storage.getWallet(walletId);
+      if (!wallet || wallet.userId !== userId) {
+        return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      // Fetch current balance
+      let balance;
+      try {
+        balance = await getBalanceForChain(wallet.chain, wallet.address);
+      } catch (error) {
+        console.error(`Error fetching balance for ${wallet.chain}:`, error);
+      }
+
+      // Fetch balance history from database
+      const balanceHistory = await storage.getWalletBalanceHistory(walletId, 7);
+
+      res.json({
+        walletId: wallet.walletId,
+        chain: wallet.chain,
+        address: wallet.address,
+        publicKey: wallet.publicKey,
+        derivationPath: wallet.derivationPath,
+        accountType: wallet.accountType,
+        balance: balance ? `${balance.toFixed(6)}` : undefined,
+        balanceHistory: balanceHistory.map(h => ({
+          date: new Date(h.timestamp).toISOString().split('T')[0],
+          balance: parseFloat(h.balance),
+        })),
+        createdAt: wallet.createdAt,
+      });
+    } catch (error) {
+      console.error("Error fetching wallet details:", error);
+      res.status(500).json({ error: "Failed to fetch wallet details" });
+    }
+  });
+
+  // Backup wallet (returns decrypted seed phrase)
+  app.post("/api/wallets/:walletId/backup", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = (req.user as any).id;
+      const { walletId } = req.params;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ error: "Password is required" });
+      }
+
+      const wallet = await storage.getWallet(walletId);
+      if (!wallet || wallet.userId !== userId) {
+        return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      // Decrypt wallet seed using crypto.decrypt (only need seed, not private key)
+      // decrypt() returns the mnemonic string directly (already UTF-8)
+      const encryptedSeed = JSON.parse(wallet.encryptedSeed);
+      const mnemonic = decrypt(encryptedSeed, password);
+
+      res.json({
+        mnemonic,
+      });
+    } catch (error: any) {
+      console.error("Error creating wallet backup:", error);
+      if (error.message?.includes("decrypt") || error.message?.includes("auth") || error.message?.includes("Unsupported state")) {
+        return res.status(401).json({ error: "Invalid password - unable to decrypt wallet" });
+      }
+      res.status(500).json({ error: "Failed to create backup" });
+    }
+  });
+
   // Get wallet balance (no password required - read-only operation)
   app.get("/api/wallets/:walletId/balance", requireAuth, async (req: Request, res: Response) => {
     try {
@@ -198,10 +274,23 @@ export function registerRoutes(app: Express): Server {
     try {
       const userId = (req.user as any).id;
       const { walletId } = req.params;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ error: "Password is required to delete wallet" });
+      }
 
       const wallet = await storage.getWallet(walletId);
       if (!wallet || wallet.userId !== userId) {
         return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      // Validate password by attempting to decrypt wallet
+      try {
+        const encryptedSeed = JSON.parse(wallet.encryptedSeed);
+        decryptWalletKeys(encryptedSeed, password);
+      } catch (error: any) {
+        return res.status(401).json({ error: "Invalid password" });
       }
 
       await storage.deleteWallet(walletId);
