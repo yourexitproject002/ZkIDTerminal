@@ -83,22 +83,20 @@ export default function DashboardHome() {
           <CardContent className="space-y-3">
             <Link href="/wallets">
               <Button className="w-full font-heading" data-testid="button-create-wallet">
+                <Wallet className="h-4 w-4 mr-2" />
                 Create Wallet
               </Button>
             </Link>
             <Link href="/transfers">
               <Button variant="outline" className="w-full font-heading" data-testid="button-send-transfer">
+                <Send className="h-4 w-4 mr-2" />
                 Send Transfer
               </Button>
             </Link>
-            <Link href="/oracles">
-              <Button variant="outline" className="w-full font-heading" data-testid="button-query-oracle">
-                Query Oracle
-              </Button>
-            </Link>
-            <Link href="/datasets">
-              <Button variant="outline" className="w-full font-heading" data-testid="button-upload-dataset">
-                Upload Dataset
+            <Link href="/proofs">
+              <Button variant="outline" className="w-full font-heading" data-testid="button-view-proofs">
+                <FileCheck2 className="h-4 w-4 mr-2" />
+                View Proofs
               </Button>
             </Link>
           </CardContent>
