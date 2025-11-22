@@ -779,6 +779,88 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
+  // ============================================================================
+  // DASHBOARD STATS ROUTE
+  // ============================================================================
+
+  app.get("/api/dashboard/stats", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = (req.user as any).id;
+
+      const [wallets, transfers, proofs] = await Promise.all([
+        storage.getUserWallets(userId),
+        storage.getUserTransfers(userId),
+        storage.getUserZkProofs(userId),
+      ]);
+
+      const verifiedProofs = proofs.filter(p => p.verified === true);
+
+      let totalBalance = "$0.00";
+      if (wallets.length > 0) {
+        try {
+          const balances = await Promise.all(
+            wallets.map(w => getBalanceForChain(w.chain, w.address))
+          );
+          
+          const solWallets = wallets.filter(w => w.chain === "SOL");
+          const solBalance = balances
+            .filter((_, i) => wallets[i].chain === "SOL")
+            .reduce((sum, bal) => sum + bal, 0);
+
+          if (solWallets.length === wallets.length && solWallets.length > 0) {
+            totalBalance = `${solBalance.toFixed(4)} SOL`;
+          } else if (wallets.length > 1) {
+            totalBalance = "Mixed Assets";
+          } else if (wallets.length === 1) {
+            const chain = wallets[0].chain;
+            totalBalance = `${balances[0].toFixed(4)} ${chain}`;
+          }
+        } catch (balanceError) {
+          console.error("Error fetching balances:", balanceError);
+        }
+      }
+
+      const recentTransfers = transfers
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 3)
+        .map(t => ({
+          type: 'transfer' as const,
+          id: t.id,
+          description: `${t.type} transfer to ${t.toAddress.slice(0, 8)}...`,
+          amount: t.amount,
+          chain: t.chain,
+          status: t.status,
+          createdAt: t.createdAt,
+        }));
+
+      const recentProofs = proofs
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 2)
+        .map(p => ({
+          type: 'proof' as const,
+          id: p.proofHash,
+          description: `${p.proofType} proof ${p.verified ? 'verified' : 'pending'}`,
+          verified: p.verified,
+          createdAt: p.createdAt,
+        }));
+
+      const recentActivity = [...recentTransfers, ...recentProofs]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 5);
+
+      res.json({
+        totalWallets: wallets.length,
+        totalBalance,
+        totalTransfers: transfers.length,
+        activeProofs: verifiedProofs.length,
+        recentActivity,
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ error: "Failed to fetch dashboard stats" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
