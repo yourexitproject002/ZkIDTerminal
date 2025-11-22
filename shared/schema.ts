@@ -46,6 +46,7 @@ export const wallets = pgTable("wallets", {
   address: text("address").notNull(),
   accountType: text("account_type"), // for STRK: 'openzeppelin'/'argentx'
   derivationPath: text("derivation_path").notNull(),
+  compressedMint: text("compressed_mint"), // Light Protocol compressed token mint for ZK-COMPRESSED transfers
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   userIdIdx: index("idx_wallets_user_id").on(table.userId),

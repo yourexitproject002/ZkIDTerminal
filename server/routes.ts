@@ -13,6 +13,7 @@ import {
   decryptWalletKeys,
   getBalanceForChain,
   sendSolanaTransfer,
+  sendCompressedSolanaTransfer,
   generateEd25519Proof,
   verifyEd25519Proof,
   encryptTransferAmount,
@@ -233,7 +234,7 @@ export function registerRoutes(app: Express): Server {
       }
 
       // Decrypt wallet keys
-      let privateKey: string;
+      let privateKey: Uint8Array;
       try {
         const encryptedSeed = JSON.parse(wallet.encryptedSeed);
         const encryptedPrivateKey = JSON.parse(wallet.encryptedPrivateKey);
@@ -257,7 +258,10 @@ export function registerRoutes(app: Express): Server {
           txHash = await sendSolanaTransfer(privateKey, toAddress, parseFloat(amount));
         } else {
           // TODO: Implement STRK and ZEC transfers
-          throw new Error(`${wallet.chain} transfers not yet implemented`);
+          return res.status(501).json({ 
+            error: `${wallet.chain} transfers not yet implemented`,
+            message: `${wallet.chain} blockchain integration coming soon. Currently only SOL is supported.`
+          });
         }
 
         transfer = await storage.createTransfer({
@@ -280,9 +284,58 @@ export function registerRoutes(app: Express): Server {
         });
 
       } else if (mode === "ZK-COMPRESSED") {
-        // ZK-Compressed transfer using Light Protocol
-        // TODO: Implement Light Protocol integration for 98% cost reduction
-        throw new Error("ZK-COMPRESSED mode not yet implemented");
+        // ZK-Compressed transfer using Light Protocol for 98% cost reduction
+        if (wallet.chain === "SOL") {
+          // Check if wallet has a compressed mint configured
+          if (!wallet.compressedMint) {
+            return res.status(400).json({ 
+              error: "Compressed mint not configured",
+              message: "This wallet doesn't have a Light Protocol compressed token mint configured. Please use STANDARD mode or contact support to set up compressed transfers.",
+              hint: "Compressed transfers reduce costs by 98% but require initial mint setup."
+            });
+          }
+
+          // Transfer using Light Protocol with wallet's compressed mint
+          try {
+            txHash = await sendCompressedSolanaTransfer(
+              privateKey, 
+              toAddress, 
+              parseFloat(amount),
+              wallet.compressedMint // Pass the wallet's compressed mint address
+            );
+          } catch (compressionError: any) {
+            console.error("Compressed transfer error:", compressionError);
+            return res.status(500).json({ 
+              error: "Compressed transfer failed",
+              message: compressionError.message || "Failed to execute compressed transfer",
+              hint: "Please verify your compressed mint is valid and you have sufficient balance."
+            });
+          }
+        } else {
+          return res.status(501).json({ 
+            error: `${wallet.chain} compressed transfers not yet implemented`,
+            message: `ZK-Compressed transfers currently only supported for SOL. Use STANDARD mode for ${wallet.chain}.`
+          });
+        }
+
+        transfer = await storage.createTransfer({
+          userId,
+          walletId,
+          mode,
+          chain: wallet.chain,
+          fromAddress: wallet.address,
+          toAddress,
+          amount,
+          encryptedAmount: null,
+          txHash,
+          status: txHash ? "confirmed" : "pending",
+          gasUsed: null, // Light Protocol dramatically reduces gas costs
+          memo: memo || null,
+          encryptedMemo: null,
+          proofHash: null, // Could add ZK proof hash if needed
+          nonce: null,
+          timestamp: new Date(),
+        });
 
       } else if (mode === "CONFIDENTIAL") {
         // Confidential transfer with encrypted amounts
@@ -800,7 +853,7 @@ export function registerRoutes(app: Express): Server {
         storage.getUserZkProofs(userId),
       ]);
 
-      const verifiedProofs = proofs.filter(p => p.verified === true);
+      const verifiedProofs = proofs.filter(p => p.verifiedAt !== null);
 
       let totalBalance = "$0.00";
       if (wallets.length > 0) {
@@ -833,7 +886,7 @@ export function registerRoutes(app: Express): Server {
         .map(t => ({
           type: 'transfer' as const,
           id: t.id,
-          description: `${t.type} transfer to ${t.toAddress.slice(0, 8)}...`,
+          description: `${t.mode} transfer to ${t.toAddress.slice(0, 8)}...`,
           amount: t.amount,
           chain: t.chain,
           status: t.status,
@@ -846,8 +899,8 @@ export function registerRoutes(app: Express): Server {
         .map(p => ({
           type: 'proof' as const,
           id: p.proofHash,
-          description: `${p.proofType} proof ${p.verified ? 'verified' : 'pending'}`,
-          verified: p.verified,
+          description: `${p.proofType} proof ${p.verifiedAt ? 'verified' : 'pending'}`,
+          verified: p.verifiedAt !== null,
           createdAt: p.createdAt,
         }));
 

@@ -209,6 +209,56 @@ export async function sendSolanaTransfer(
 }
 
 // ============================================================================
+// LIGHT PROTOCOL ZK-COMPRESSED TRANSFERS
+// ============================================================================
+
+export async function sendCompressedSolanaTransfer(
+  fromPrivateKey: Uint8Array,
+  toAddress: string,
+  amount: number,
+  mintAddress?: string
+): Promise<string> {
+  try {
+    // Import Light Protocol SDK
+    const { createRpc } = await import("@lightprotocol/stateless.js");
+    const { transfer } = await import("@lightprotocol/compressed-token");
+    
+    // Setup RPC connection (use Helius for devnet/mainnet or local for testing)
+    const RPC_ENDPOINT = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+    const connection = createRpc(RPC_ENDPOINT, RPC_ENDPOINT, RPC_ENDPOINT);
+    
+    const fromKeypair = Keypair.fromSecretKey(fromPrivateKey);
+    const toPublicKey = new PublicKey(toAddress);
+    
+    // If no mint address provided, assume SOL transfer (need compressed SOL mint)
+    // For now, throw error as compressed SOL requires additional setup
+    if (!mintAddress) {
+      throw new Error("Compressed SOL transfers require mint address. Please create a compressed token mint first.");
+    }
+    
+    const mintPublicKey = new PublicKey(mintAddress);
+    
+    // Transfer compressed tokens using Light Protocol
+    // Amount should be in token decimals (usually 9 for SOL-equivalent)
+    const transferAmount = Math.floor(amount * 1e9);
+    
+    const signature = await transfer(
+      connection,
+      fromKeypair,
+      mintPublicKey,
+      transferAmount,
+      fromKeypair, // sender
+      toPublicKey  // recipient
+    );
+    
+    return signature;
+  } catch (error) {
+    console.error("Error sending compressed transfer:", error);
+    throw error;
+  }
+}
+
+// ============================================================================
 // ZK PROOF GENERATION (Ed25519)
 // ============================================================================
 
