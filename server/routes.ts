@@ -160,7 +160,7 @@ export function registerRoutes(app: Express): Server {
       }
 
       // Fetch balance history from database
-      const balanceHistory = await storage.getWalletBalanceHistory(walletId, 7);
+      const balanceHistory = await storage.getBalanceHistory(walletId, 7);
 
       res.json({
         walletId: wallet.walletId,
@@ -285,10 +285,10 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ error: "Wallet not found" });
       }
 
-      // Validate password by attempting to decrypt wallet
+      // Validate password by attempting to decrypt wallet seed
       try {
         const encryptedSeed = JSON.parse(wallet.encryptedSeed);
-        decryptWalletKeys(encryptedSeed, password);
+        decrypt(encryptedSeed, password);
       } catch (error: any) {
         return res.status(401).json({ error: "Invalid password" });
       }
@@ -410,7 +410,25 @@ export function registerRoutes(app: Express): Server {
       if (mode === "STANDARD") {
         // Standard transfer - send real blockchain transaction
         if (wallet.chain === "SOL") {
-          txHash = await sendSolanaTransfer(privateKey, toAddress, parseFloat(amount));
+          try {
+            txHash = await sendSolanaTransfer(privateKey, toAddress, parseFloat(amount));
+          } catch (transferError: any) {
+            console.error("Solana transfer error:", transferError);
+            // Handle common blockchain errors with user-friendly messages
+            const errorMessage = transferError.message || String(transferError);
+            if (errorMessage.includes("Attempt to debit") || errorMessage.includes("insufficient")) {
+              return res.status(400).json({ 
+                error: "Insufficient balance",
+                message: "Your wallet doesn't have enough SOL to complete this transfer. Please add funds and try again."
+              });
+            }
+            return res.status(400).json({ 
+              error: "Transfer failed",
+              message: errorMessage.includes("simulation failed") 
+                ? "Transaction simulation failed. Please check your balance and recipient address."
+                : errorMessage
+            });
+          }
         } else {
           // TODO: Implement STRK and ZEC transfers
           return res.status(501).json({ 
