@@ -48,7 +48,7 @@ export function registerRoutes(app: Express): Server {
   app.post("/api/wallets", requireAuth, async (req: Request, res: Response) => {
     try {
       const userId = (req.user as any).id;
-      const { chain, accountType, password } = req.body;
+      const { chain, accountType, password, mnemonic } = req.body;
 
       if (!chain || !password) {
         return res.status(400).json({ error: "Chain and password are required" });
@@ -58,19 +58,25 @@ export function registerRoutes(app: Express): Server {
         return res.status(400).json({ error: "Invalid chain. Must be SOL, STRK, or ZEC" });
       }
 
-      // Generate mnemonic and derive wallet
-      const mnemonic = generateMnemonic();
+      // Use provided mnemonic or generate new one (for backwards compatibility)
+      const seedPhrase = mnemonic || generateMnemonic();
+      
+      // CRITICAL: Validate mnemonic before using it
+      if (!validateMnemonic(seedPhrase)) {
+        return res.status(400).json({ error: "Invalid mnemonic seed phrase" });
+      }
+      
       let walletKeys;
 
       switch (chain) {
         case "SOL":
-          walletKeys = deriveSolanaWallet(mnemonic, 0);
+          walletKeys = deriveSolanaWallet(seedPhrase, 0);
           break;
         case "STRK":
-          walletKeys = deriveStarknetWallet(mnemonic, 0);
+          walletKeys = deriveStarknetWallet(seedPhrase, 0);
           break;
         case "ZEC":
-          walletKeys = deriveZcashWallet(mnemonic, 0);
+          walletKeys = deriveZcashWallet(seedPhrase, 0);
           break;
         default:
           return res.status(400).json({ error: "Invalid chain" });
@@ -93,6 +99,7 @@ export function registerRoutes(app: Express): Server {
       });
 
       // Return wallet info (WITHOUT private keys or encrypted data)
+      // Don't return mnemonic since frontend already has it
       res.json({
         walletId: wallet.walletId,
         chain: wallet.chain,
@@ -100,7 +107,6 @@ export function registerRoutes(app: Express): Server {
         publicKey: wallet.publicKey,
         accountType: wallet.accountType,
         derivationPath: wallet.derivationPath,
-        mnemonic, // Return mnemonic ONLY on creation for backup
         createdAt: wallet.createdAt,
       });
     } catch (error) {

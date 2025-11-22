@@ -2,25 +2,12 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Plus, Copy, Trash2, RefreshCw, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { type Wallet } from "@shared/schema";
-
-const createWalletSchema = z.object({
-  chain: z.enum(["SOL", "STRK", "ZEC"], { required_error: "Please select a blockchain" }),
-  accountType: z.string().optional(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-});
-
-type CreateWalletForm = z.infer<typeof createWalletSchema>;
+import CreateWalletWizard from "@/components/wallet/create-wallet-wizard";
 
 interface WalletWithBalance extends Wallet {
   balance?: number;
@@ -33,47 +20,9 @@ export default function WalletsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const form = useForm<CreateWalletForm>({
-    resolver: zodResolver(createWalletSchema),
-    defaultValues: {
-      chain: "SOL",
-      accountType: "openzeppelin",
-      password: "",
-    },
-  });
-
   // Fetch wallets
   const { data: wallets, isLoading: walletsLoading, error: walletsError } = useQuery<WalletWithBalance[]>({
     queryKey: ["/api/wallets"],
-  });
-
-  // Create wallet mutation
-  const createWalletMutation = useMutation({
-    mutationFn: async (data: CreateWalletForm) => {
-      const response = await apiRequest("POST", "/api/wallets", data);
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/wallets"] });
-      setIsCreateOpen(false);
-      form.reset();
-      
-      // Show mnemonic in toast (user should save this!)
-      if (data.mnemonic) {
-        toast({
-          title: "Wallet Created Successfully!",
-          description: "SAVE YOUR SEED PHRASE: " + data.mnemonic,
-          duration: 30000, // 30 seconds
-        });
-      }
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error Creating Wallet",
-        description: error.message || "Failed to create wallet",
-        variant: "destructive",
-      });
-    },
   });
 
   // Fetch balance mutation
@@ -119,10 +68,6 @@ export default function WalletsPage() {
     },
   });
 
-  const onSubmit = (data: CreateWalletForm) => {
-    createWalletMutation.mutate(data);
-  };
-
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     toast({
@@ -161,115 +106,14 @@ export default function WalletsPage() {
           </p>
         </div>
 
+        <Button onClick={() => setIsCreateOpen(true)} className="font-heading" data-testid="button-add-wallet">
+          <Plus className="mr-2 h-4 w-4" />
+          Add Wallet
+        </Button>
+
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button className="font-heading" data-testid="button-add-wallet">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Wallet
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="bg-background border-card-border">
-            <DialogHeader>
-              <DialogTitle className="font-heading text-2xl text-primary">Create New Wallet</DialogTitle>
-              <DialogDescription className="font-mono">
-                Generate a new blockchain wallet with encrypted storage
-              </DialogDescription>
-            </DialogHeader>
-
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="chain"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-heading">Blockchain</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-chain">
-                            <SelectValue placeholder="Select blockchain" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="SOL">Solana (SOL)</SelectItem>
-                          <SelectItem value="STRK">Starknet (STRK)</SelectItem>
-                          <SelectItem value="ZEC">Zcash (ZEC)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormDescription className="font-mono text-xs">
-                        Choose which blockchain to create wallet for
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {form.watch("chain") === "STRK" && (
-                  <FormField
-                    control={form.control}
-                    name="accountType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-heading">Account Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-account-type">
-                              <SelectValue placeholder="Select account type" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="openzeppelin">OpenZeppelin</SelectItem>
-                            <SelectItem value="argentx">ArgentX</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-heading">Encryption Password</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="Enter password"
-                          className="font-mono"
-                          data-testid="input-wallet-password"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription className="font-mono text-xs">
-                        Used to encrypt your wallet keys. Do not lose this!
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <div className="flex justify-end gap-2 pt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsCreateOpen(false)}
-                    data-testid="button-cancel-wallet"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={createWalletMutation.isPending}
-                    data-testid="button-create-wallet"
-                  >
-                    {createWalletMutation.isPending ? "Creating..." : "Create Wallet"}
-                  </Button>
-                </div>
-              </form>
-            </Form>
+          <DialogContent className="bg-black border-white/10 max-w-2xl max-h-[90vh] overflow-y-auto">
+            <CreateWalletWizard onClose={() => setIsCreateOpen(false)} />
           </DialogContent>
         </Dialog>
       </div>
