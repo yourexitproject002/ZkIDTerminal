@@ -70,8 +70,9 @@ Preferred communication style: Simple, everyday language.
 - Transaction construction/signing: Solana (production), Starknet (production - ETH transfers via Account.execute)
 - Starknet account abstraction: Supports OpenZeppelin and Argent account contracts with deterministic address derivation
 - Zero-knowledge proof generation using real Ed25519 signatures (tweetnacl)
-- Multi-chain wallet support: Solana (fully operational), Starknet (wallet creation and balance fetching operational; ETH transfers require account deployment - see Account Abstraction note below), Zcash (derivation ready, RPC integration planned)
+- Multi-chain wallet support: Solana (fully operational), Starknet (wallet creation and balance fetching operational; ETH transfers require account deployment - see Account Abstraction note below), Zcash (derivation ready, RPC integration documented - see blockchain.ts for implementation guide)
 - **Starknet Account Abstraction Note**: Starknet uses account abstraction where all accounts are smart contracts. Freshly derived wallets calculate counterfactual addresses but require on-chain deployment (via Account.deployAccount) before executing transactions. Balance queries work immediately; transfers require prior deployment and funding.
+- **Zcash Integration Note**: Zcash RPC integration requires API keys from public providers (ChainUp Cloud, GetBlock, NOWNodes) or self-hosted zcashd node. Transparent addresses (t-addr) supported via @mayaprotocol/zcash-ts library. Shielded addresses (z-addr) require either self-hosted zcashd (with imported keys) or lightwalletd integration (viewing keys) - public RPC providers CANNOT query z-addr balances for user-owned addresses. See server/lib/blockchain.ts for detailed implementation guide.
 
 ### Data Storage
 
@@ -95,7 +96,8 @@ Preferred communication style: Simple, everyday language.
 - Wallet seeds and private keys encrypted with user-derived keys (not stored passwords)
 - Each encrypted field includes IV, auth tag, and salt for AES-GCM
 - zkID keypairs encrypted at rest but used for signing proofs
-- CONFIDENTIAL transfers use production-grade AES-256-GCM encryption for amounts (FHE integration planned for future)
+- CONFIDENTIAL transfers use production-grade AES-256-GCM encryption for amounts (FHE integration planned - see docs/FHE_INTEGRATION.md)
+- **FHE Roadmap**: Production-grade Fully Homomorphic Encryption integration planned using node-seal (Microsoft SEAL) for privacy-preserving computation on encrypted amounts. Current AES-256-GCM provides encryption at rest; FHE will enable homomorphic operations (e.g., balance aggregation on encrypted values). See docs/FHE_INTEGRATION.md for complete technical plan.
 
 ### External Dependencies
 

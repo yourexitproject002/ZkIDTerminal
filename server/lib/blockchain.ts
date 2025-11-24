@@ -231,9 +231,86 @@ export async function getStarknetBalance(address: string): Promise<number> {
   }
 }
 
+// ============================================================================
+// ZCASH RPC INTEGRATION
+// ============================================================================
+// 
+// PRODUCTION IMPLEMENTATION NOTES:
+// 
+// Zcash has two address types with different integration requirements:
+//
+// 1. TRANSPARENT ADDRESSES (t-addr) - Recommended Approach:
+//    Use @mayaprotocol/zcash-ts library for full TypeScript support.
+//
+//    Installation:
+//      npm install @mayaprotocol/zcash-ts
+//
+//    Example (balance fetching):
+//      import { ZcashRPCClient, Config, Network } from '@mayaprotocol/zcash-ts';
+//      
+//      const config: Config = {
+//        host: ZCASH_RPC_HOST,
+//        port: 8232,
+//        username: ZCASH_RPC_USER,
+//        password: ZCASH_RPC_PASSWORD,
+//        network: Network.Mainnet
+//      };
+//      
+//      const client = new ZcashRPCClient(config);
+//      const balance = await client.getBalance(address);
+//      const utxos = await client.getUTXOs(address);
+//
+//    RPC Provider Options (all require API keys):
+//      - ChainUp Cloud: https://api.chainup.net/zcash/mainnet/<API_KEY>
+//      - GetBlock: https://getblock.io/nodes/zec/
+//      - NOWNodes: https://nownodes.io/nodes/zcash-zec
+//      - Tatum: https://docs.tatum.io/reference/rpc-zcash
+//
+// 2. SHIELDED ADDRESSES (z-addr) - Complex Setup:
+//    CRITICAL: z_getbalance/z_sendmany only work when the node manages private keys.
+//    Public RPC providers CANNOT query balances for user-owned z-addresses.
+//
+//    Two options:
+//
+//    A. Self-hosted zcashd node (full privacy):
+//       - Run your own zcashd node
+//       - Import user's z-addr private keys (z_importkey)
+//       - Call z_getbalance for imported addresses
+//       - Security note: Keys must be imported to node storage
+//
+//    B. Lightwalletd integration (better for production):
+//       - Use lightwalletd-style services with viewing keys
+//       - More secure: viewing keys instead of spending keys
+//       - Example services: ZecWallet, Ywallet backend APIs
+//       - Requires integrating with lightwalletd gRPC protocol
+//       - See: https://github.com/zcash/lightwalletd
+//
+//    Self-hosted example (z_getbalance requires imported key):
+//      const response = await fetch('http://localhost:8232', {
+//        method: 'POST',
+//        headers: { 'Content-Type': 'application/json' },
+//        auth: { username: user, password: pass },
+//        body: JSON.stringify({
+//          jsonrpc: '2.0',
+//          id: 1,
+//          method: 'z_getbalance',
+//          params: [address, 1] // address must be imported to this node
+//        })
+//      });
+//
+// RECOMMENDATION:
+//   For MVP: Support transparent addresses (t-addr) only using @mayaprotocol/zcash-ts
+//   For full privacy: Integrate lightwalletd for shielded addresses (z-addr)
+//
+// To enable transparent address support:
+//   1. Install: npm install @mayaprotocol/zcash-ts
+//   2. Set environment variables: ZCASH_RPC_HOST, ZCASH_RPC_USER, ZCASH_RPC_PASSWORD
+//   3. Implement using code examples above
+//
 export async function getZcashBalance(address: string): Promise<number> {
-  // For production, integrate with Zcash RPC
-  // This is a placeholder that would need actual Zcash integration
+  // PLACEHOLDER: Requires Zcash RPC endpoint configuration
+  // For transparent addresses (t-addr): Use @mayaprotocol/zcash-ts (see above)
+  // For shielded addresses (z-addr): Requires lightwalletd integration or self-hosted zcashd
   return 0;
 }
 
