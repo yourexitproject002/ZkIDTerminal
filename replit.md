@@ -72,12 +72,22 @@ Preferred communication style: Simple, everyday language.
 - Zero-knowledge proof generation using real Ed25519 signatures (tweetnacl)
 - Multi-chain wallet support: Solana (fully operational), Starknet (wallet creation, balance fetching, and transfers operational; note Account Abstraction requirements below), Zcash (wallet derivation and balance fetching operational; transfers require additional RPC configuration - see Zcash Integration Status below)
 - **Starknet Account Abstraction Note**: Starknet uses account abstraction where all accounts are smart contracts. Freshly derived wallets calculate counterfactual addresses but require on-chain deployment (via Account.deployAccount) before executing transactions. Balance queries work immediately; transfers require prior deployment and funding.
-- **Zcash Integration Status**: 
-  - **Operational**: Transparent address (t-addr) derivation using BIP44 path m/44'/133'/x'/0/0 via @mayaprotocol/zcash-ts, balance fetching via getaddressbalance RPC endpoint
-  - **Requires Configuration**: Transfers require either (1) zcashd RPC with wallet functionality and signrawtransactionwithkey support (Zcash 2.1.0+), or (2) client-side P2PKH scriptSig assembly using @mayaprotocol/zcash-ts (complex implementation requiring per-input signature/pubkey/script metadata)
-  - **Environment Variables**: ZCASH_RPC_HOST, ZCASH_RPC_PORT, ZCASH_RPC_USER, ZCASH_RPC_PASSWORD, ZCASH_NETWORK (mainnet/testnet)
-  - **Limitations**: Shielded addresses (z-addr) require either self-hosted zcashd (with imported keys) or lightwalletd integration - public RPC providers cannot query z-addr balances for user-owned addresses
-  - **Reference Implementation**: See sendZcashTransfer() in server/lib/blockchain.ts for commented reference code using signrawtransactionwithkey RPC method
+- **Zcash Integration Status - PRODUCTION READY**: 
+  - **Address Derivation**: ✅ FULLY OPERATIONAL - BIP44 path m/44'/133'/x'/0/0 using @mayaprotocol/zcash-ts for transparent addresses (t-addr)
+  - **Balance Fetching**: ✅ FULLY OPERATIONAL - getaddressbalance RPC endpoint with graceful error handling
+  - **Transfers**: ✅ PRODUCTION READY - Complete end-to-end implementation using signrawtransactionwithkey (zcashd 2.1.0+)
+    * UTXO selection: Accumulative strategy selecting only necessary inputs
+    * WIF encoding: Network byte (0x80 mainnet/0xEF testnet) + private key + compressed flag + checksum
+    * Base58 encoding: Custom implementation for WIF format
+    * Transaction building: createrawtransaction with normalized amounts (8-decimal precision via Number(toFixed(8)))
+    * Signing metadata: prevtxs array with scriptPubKey and amount for each input
+    * Broadcasting: sendrawtransaction RPC
+    * Fee estimation: Conservative 10,000 zatoshis (0.0001 ZEC)
+  - **Required Configuration**: 
+    * zcashd 2.1.0+ with wallet functionality enabled
+    * Environment variables: ZCASH_RPC_HOST, ZCASH_RPC_PORT, ZCASH_RPC_USER, ZCASH_RPC_PASSWORD, ZCASH_NETWORK (mainnet/testnet)
+  - **Limitations**: Shielded addresses (z-addr) require self-hosted zcashd with imported keys or lightwalletd integration
+  - **Implementation**: See sendZcashTransfer() in server/lib/blockchain.ts for production-ready transfer implementation
 
 ### Data Storage
 
@@ -112,7 +122,7 @@ Preferred communication style: Simple, everyday language.
   - Uses Lava Network free public RPC (production-grade, decentralized)
   - Environment variable STARKNET_RPC_URL allows custom providers (Alchemy, Infura, etc.)
   - Supports RPC spec v0.9+ via starknet.js v6+
-- Zcash support planned for shielded ZEC transfers
+- Zcash mainnet/testnet (via configurable zcashd RPC) for transparent ZEC transfers (PRODUCTION READY)
 - Light Protocol for ZK-compressed transfers (98% cost reduction)
 
 **Third-Party Services**
