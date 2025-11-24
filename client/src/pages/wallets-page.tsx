@@ -118,9 +118,9 @@ export default function WalletsPage() {
       case "SOL":
         return `https://solscan.io/account/${address}`;
       case "STRK":
-        return `https://starkscan.co/contract/${address}`;
+        return `https://voyager.online/contract/${address}`;
       case "ZEC":
-        return `https://explorer.zcha.in/accounts/${address}`;
+        return `https://blockchair.com/zcash/address/${address}`;
       default:
         return "#";
     }

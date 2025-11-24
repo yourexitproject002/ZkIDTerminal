@@ -82,16 +82,16 @@ export function setupAuth(app: Express) {
       const { username, password } = req.body;
 
       if (!username || !password) {
-        return res.status(400).send("Username and password are required");
+        return res.status(400).json({ error: "Username and password are required" });
       }
 
       if (password.length < 12) {
-        return res.status(400).send("Password must be at least 12 characters");
+        return res.status(400).json({ error: "Password must be at least 12 characters" });
       }
 
       const existingUser = await storage.getUserByUsername(username);
       if (existingUser) {
-        return res.status(400).send("Username already exists");
+        return res.status(400).json({ error: "Username already exists" });
       }
 
       const zkId = `did:zk:${nanoid(16)}`;
@@ -113,22 +113,22 @@ export function setupAuth(app: Express) {
       });
     } catch (error) {
       console.error("Registration error:", error);
-      res.status(500).send("Internal server error");
+      res.status(500).json({ error: "Internal server error" });
     }
   });
 
   app.post("/api/login", (req, res, next) => {
     passport.authenticate("local", (err: any, user: User | false) => {
       if (err) {
-        return res.status(500).send("Internal server error");
+        return res.status(500).json({ error: "Internal server error" });
       }
       if (!user) {
-        return res.status(401).send("Invalid credentials");
+        return res.status(401).json({ error: "Invalid credentials" });
       }
 
       req.login(user, async (loginErr) => {
         if (loginErr) {
-          return res.status(500).send("Login failed");
+          return res.status(500).json({ error: "Login failed" });
         }
 
         try {

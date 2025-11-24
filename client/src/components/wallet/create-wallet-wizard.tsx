@@ -32,9 +32,9 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
   const queryClient = useQueryClient();
 
   const CHAINS = [
-    { id: "SOL", name: "Solana", icon: "◎", gradient: "from-purple-500 to-pink-500" },
-    { id: "STRK", name: "Starknet", icon: "⬡", gradient: "from-blue-500 to-cyan-500" },
-    { id: "ZEC", name: "Zcash", icon: "Ⓩ", gradient: "from-orange-500 to-yellow-500" },
+    { id: "SOL", name: "Solana", logo: "/attached_assets/solana-sol-logo (4)_1763962503095.png", gradient: "from-purple-500 to-pink-500" },
+    { id: "STRK", name: "Starknet", logo: "/attached_assets/starknet-token-strk-logo_1763962479198.png", gradient: "from-blue-500 to-cyan-500" },
+    { id: "ZEC", name: "Zcash", logo: "/attached_assets/zcash-zec-logo_1763962503097.png", gradient: "from-orange-500 to-yellow-500" },
   ];
 
   // CRITICAL: Reset confirmation state whenever mnemonic changes
@@ -222,8 +222,12 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
                   data-testid={`button-chain-${chain.id}`}
                 >
                   <div className="text-center space-y-3">
-                    <div className={`text-5xl bg-gradient-to-br ${chain.gradient} bg-clip-text text-transparent`}>
-                      {chain.icon}
+                    <div className="flex justify-center mb-2">
+                      <img 
+                        src={chain.logo} 
+                        alt={`${chain.name} logo`}
+                        className="h-16 w-16 object-contain"
+                      />
                     </div>
                     <h3 className="text-white font-['Orbitron'] font-bold">{chain.name}</h3>
                     <p className="text-white/60 text-sm font-['Share_Tech_Mono']">{chain.id}</p>

@@ -82,21 +82,21 @@ export default function IdentityPage() {
 
         <Card className="border-card-border">
           <CardHeader>
-            <CardTitle className="font-heading">Security Settings</CardTitle>
+            <CardTitle className="font-heading">Cryptographic Keys</CardTitle>
             <CardDescription className="font-mono">
-              Manage account security
+              Your Ed25519 keypair for zero-knowledge proofs
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Button variant="outline" className="w-full font-heading" disabled>
-              Change Password
-            </Button>
-            <Button variant="outline" className="w-full font-heading" disabled>
-              Export Ed25519 Keypair
-            </Button>
-            <Button variant="outline" className="w-full font-heading" disabled>
-              Enable 2FA
-            </Button>
+            <div className="p-4 bg-primary/10 border border-primary/30 rounded-md">
+              <h3 className="font-heading text-sm text-primary mb-2">Secure Key Storage</h3>
+              <ul className="font-mono text-xs text-muted-foreground space-y-1">
+                <li>• Ed25519 keypair encrypted with AES-256-GCM</li>
+                <li>• Private key never leaves encrypted storage</li>
+                <li>• Used for signing zkProofs and transactions</li>
+                <li>• Protected by your account password</li>
+              </ul>
+            </div>
           </CardContent>
         </Card>
       </div>
