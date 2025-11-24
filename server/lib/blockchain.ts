@@ -5,7 +5,11 @@ import { HDKey } from "@scure/bip32";
 import { encrypt, decrypt, deriveKey, type EncryptedData } from "./crypto";
 import nacl from "tweetnacl";
 import { RpcProvider, Account, ec, hash, CallData, uint256 } from "starknet";
-import { addressFromPublicKey as zcashAddressFromPublicKey, validateAddress as zcashValidateAddress } from "@mayaprotocol/zcash-ts";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { 
+  addressFromPublicKey as zcashAddressFromPublicKey, 
+  validateAddress as zcashValidateAddress
+} from "@mayaprotocol/zcash-ts";
 
 export const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 const connection = new Connection(SOLANA_RPC_URL, "confirmed");
@@ -250,11 +254,32 @@ export async function getStarknetBalance(address: string): Promise<number> {
 // ZCASH RPC INTEGRATION
 // ============================================================================
 
+// Base58 encoding for WIF (Wallet Import Format)
+function base58Encode(buffer: Buffer): string {
+  const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  const base = BigInt(58);
+  
+  let num = BigInt('0x' + buffer.toString('hex'));
+  let encoded = '';
+  
+  while (num > 0) {
+    const remainder = Number(num % base);
+    num = num / base;
+    encoded = ALPHABET[remainder] + encoded;
+  }
+  
+  // Add '1' for each leading zero byte
+  for (let i = 0; i < buffer.length && buffer[i] === 0; i++) {
+    encoded = '1' + encoded;
+  }
+  
+  return encoded;
+}
+
 // Zcash RPC helper function
 async function callZcashRPC(method: string, params: any[] = []): Promise<any> {
   if (!ZCASH_RPC_USER || !ZCASH_RPC_PASSWORD) {
-    console.warn("Zcash RPC credentials not configured - balance will be 0");
-    return null;
+    throw new Error("Zcash RPC credentials not configured. Please set ZCASH_RPC_USER and ZCASH_RPC_PASSWORD environment variables.");
   }
 
   const rpcUrl = `http://${ZCASH_RPC_HOST}:${ZCASH_RPC_PORT}`;
@@ -379,56 +404,76 @@ export async function sendZcashTransfer(
   amount: number
 ): Promise<string> {
   try {
-    // Check if RPC is configured
+    // Validate RPC configuration
     if (!ZCASH_RPC_USER || !ZCASH_RPC_PASSWORD) {
-      throw new Error("Zcash RPC not configured - cannot send transfers");
+      throw new Error(
+        "Zcash RPC not configured. Please set ZCASH_RPC_HOST, ZCASH_RPC_USER, " +
+        "and ZCASH_RPC_PASSWORD environment variables."
+      );
     }
 
     // Validate addresses
     if (!zcashValidateAddress(fromAddress, ZCASH_NETWORK)) {
-      throw new Error("Invalid source address");
+      throw new Error(`Invalid source address: ${fromAddress}`);
     }
     if (!zcashValidateAddress(toAddress, ZCASH_NETWORK)) {
-      throw new Error("Invalid destination address");
+      throw new Error(`Invalid destination address: ${toAddress}`);
     }
 
     // Convert amount to zatoshis (1 ZEC = 100,000,000 zatoshis)
+    // Enforce 8-decimal precision to match Zcash protocol
     const amountZatoshis = Math.floor(amount * 100000000);
+    const normalizedAmountZEC = amountZatoshis / 100000000;
 
     // Get UTXOs for the source address
-    const utxos = await callZcashRPC('getaddressutxos', [{ addresses: [fromAddress] }]);
+    const allUtxos = await callZcashRPC('getaddressutxos', [{ addresses: [fromAddress] }]);
     
-    if (!utxos || utxos.length === 0) {
-      throw new Error("No UTXOs available for this address");
+    if (!allUtxos || allUtxos.length === 0) {
+      throw new Error("No UTXOs available for this address. Address may have zero balance.");
     }
 
-    // Calculate total available balance
-    const totalBalance = utxos.reduce((sum: number, utxo: any) => sum + utxo.satoshis, 0);
-    
-    // Estimate fee (1000 zatoshis per KB, rough estimate)
-    const estimatedFee = 10000; // 0.0001 ZEC
+    // Estimate fee (conservative estimate: 10,000 zatoshis = 0.0001 ZEC)
+    const estimatedFee = 10000;
+    const requiredAmount = amountZatoshis + estimatedFee;
 
-    if (totalBalance < amountZatoshis + estimatedFee) {
-      throw new Error("Insufficient balance (including fee)");
+    // Select only necessary UTXOs to cover amount + fee
+    const selectedUtxos: any[] = [];
+    let selectedBalance = 0;
+    
+    for (const utxo of allUtxos) {
+      selectedUtxos.push(utxo);
+      selectedBalance += utxo.satoshis;
+      
+      if (selectedBalance >= requiredAmount) {
+        break;
+      }
+    }
+    
+    if (selectedBalance < requiredAmount) {
+      throw new Error(
+        `Insufficient balance. Available: ${selectedBalance / 100000000} ZEC, ` +
+        `Required: ${requiredAmount / 100000000} ZEC (including fee)`
+      );
     }
 
     // Build transaction inputs
-    const inputs = utxos.map((utxo: any) => ({
+    const inputs = selectedUtxos.map((utxo: any) => ({
       txid: utxo.txid,
-      vout: utxo.outputIndex,
-      scriptPubKey: utxo.script,
-      amount: utxo.satoshis / 100000000 // Convert to ZEC
+      vout: utxo.outputIndex
     }));
 
-    // Build transaction outputs
+    // Build transaction outputs with exact 8-decimal precision
+    // Derive from zatoshis to ensure consistency with selected inputs
+    // Convert to number after toFixed(8) for RPC compatibility
     const outputs: { [address: string]: number } = {
-      [toAddress]: amount
+      [toAddress]: Number(normalizedAmountZEC.toFixed(8))
     };
 
     // Calculate change
-    const change = (totalBalance - amountZatoshis - estimatedFee) / 100000000;
-    if (change > 0.00001) { // Only add change if significant
-      outputs[fromAddress] = change;
+    const changeZatoshis = selectedBalance - amountZatoshis - estimatedFee;
+    if (changeZatoshis > 5000) { // Only add change if > 0.00005 ZEC
+      const changeZEC = changeZatoshis / 100000000;
+      outputs[fromAddress] = Number(changeZEC.toFixed(8));
     }
 
     // Create raw transaction
@@ -438,24 +483,94 @@ export async function sendZcashTransfer(
       throw new Error("Failed to create raw transaction");
     }
 
-    // Sign transaction
-    // Note: This requires the private key to be imported or wallet to be unlocked
-    // For production, you may need to sign client-side and broadcast
-    const privateKeyWIF = Buffer.from(fromPrivateKey).toString('hex'); // Convert to WIF format if needed
+    // Convert private key to WIF format for RPC signing
+    // Zcash mainnet uses 0x80 prefix, testnet uses 0xEF
+    const networkByte = ZCASH_NETWORK === 'mainnet' ? 0x80 : 0xEF;
     
-    const signedTx = await callZcashRPC('signrawtransaction', [rawTx]);
-    
-    if (!signedTx || !signedTx.hex) {
-      throw new Error("Failed to sign transaction");
+    // Handle both 32-byte and 64-byte private keys
+    // (64-byte keys may include chain code from HD derivation)
+    let privateKeyBytes: Uint8Array;
+    if (fromPrivateKey.length === 32) {
+      privateKeyBytes = fromPrivateKey;
+    } else if (fromPrivateKey.length === 64) {
+      // Take first 32 bytes (actual private key, not chain code)
+      privateKeyBytes = fromPrivateKey.slice(0, 32);
+    } else {
+      throw new Error(`Invalid private key length: ${fromPrivateKey.length} bytes (expected 32 or 64)`);
     }
-
-    // Broadcast transaction
-    const txid = await callZcashRPC('sendrawtransaction', [signedTx.hex]);
     
-    return txid;
-  } catch (error) {
-    console.error("Error sending Zcash transfer:", error);
-    throw error;
+    // Build WIF: [network byte] + [32-byte private key] + [0x01 for compressed]
+    const extendedKey = Buffer.concat([
+      Buffer.from([networkByte]),
+      Buffer.from(privateKeyBytes),
+      Buffer.from([0x01]) // Compressed public key flag
+    ]);
+    
+    // Double SHA-256 for checksum
+    const hash1 = Buffer.from(sha256(extendedKey));
+    const hash2 = Buffer.from(sha256(hash1));
+    const checksum = hash2.slice(0, 4);
+    
+    // WIF = base58(extended key + checksum)
+    const wifData = Buffer.concat([extendedKey, checksum]);
+    const privateKeyWIF = base58Encode(wifData);
+
+    // Build prevtxs array with scriptPubKey and amount for each input
+    // This is required by signrawtransactionwithkey to verify signatures
+    // Use .toFixed(8) for exact 8-decimal precision then convert to number for RPC
+    const prevtxs = selectedUtxos.map((utxo: any) => ({
+      txid: utxo.txid,
+      vout: utxo.outputIndex,
+      scriptPubKey: utxo.script, // hex-encoded scriptPubKey
+      amount: Number((utxo.satoshis / 100000000).toFixed(8)) // amount in ZEC as number
+    }));
+
+    try {
+      // Attempt to sign using signrawtransactionwithkey (zcashd 2.1.0+)
+      // Requires WIF key + prevtxs metadata for signature validation
+      const signedTxResult = await callZcashRPC('signrawtransactionwithkey', [
+        rawTx,
+        [privateKeyWIF],
+        prevtxs // Required: provides scriptPubKey and amount for each input
+      ]);
+      
+      if (!signedTxResult || !signedTxResult.hex) {
+        throw new Error("RPC returned empty signed transaction");
+      }
+      
+      if (!signedTxResult.complete) {
+        const errors = signedTxResult.errors || [];
+        const errorMsg = errors.length > 0 
+          ? errors.map((e: any) => `${e.error || 'Unknown error'} (input ${e.vout || '?'})`).join('; ')
+          : "Transaction signing incomplete";
+        throw new Error(`Signing failed: ${errorMsg}`);
+      }
+      
+      // Broadcast signed transaction
+      const txid = await callZcashRPC('sendrawtransaction', [signedTxResult.hex]);
+      
+      if (!txid) {
+        throw new Error("Transaction broadcast failed - RPC returned empty txid");
+      }
+      
+      return txid;
+    } catch (rpcError: any) {
+      // Provide helpful error message based on RPC error
+      const errorMsg = rpcError?.message || String(rpcError);
+      
+      if (errorMsg.includes('Method not found') || errorMsg.includes('signrawtransactionwithkey')) {
+        throw new Error(
+          "Zcash RPC does not support signrawtransactionwithkey. " +
+          "Please upgrade to zcashd 2.1.0+ or use a compatible RPC provider."
+        );
+      }
+      
+      throw new Error(`Zcash transfer failed: ${errorMsg}`);
+    }
+  } catch (error: any) {
+    const errorMessage = error?.message || String(error);
+    console.error("Zcash transfer error:", errorMessage);
+    throw new Error(`Zcash transfer failed: ${errorMessage}`);
   }
 }
 

@@ -70,9 +70,14 @@ Preferred communication style: Simple, everyday language.
 - Transaction construction/signing: Solana (production), Starknet (production - ETH transfers via Account.execute)
 - Starknet account abstraction: Supports OpenZeppelin and Argent account contracts with deterministic address derivation
 - Zero-knowledge proof generation using real Ed25519 signatures (tweetnacl)
-- Multi-chain wallet support: Solana (fully operational), Starknet (wallet creation and balance fetching operational; ETH transfers require account deployment - see Account Abstraction note below), Zcash (derivation ready, RPC integration documented - see blockchain.ts for implementation guide)
+- Multi-chain wallet support: Solana (fully operational), Starknet (wallet creation, balance fetching, and transfers operational; note Account Abstraction requirements below), Zcash (wallet derivation and balance fetching operational; transfers require additional RPC configuration - see Zcash Integration Status below)
 - **Starknet Account Abstraction Note**: Starknet uses account abstraction where all accounts are smart contracts. Freshly derived wallets calculate counterfactual addresses but require on-chain deployment (via Account.deployAccount) before executing transactions. Balance queries work immediately; transfers require prior deployment and funding.
-- **Zcash Integration Note**: Zcash RPC integration requires API keys from public providers (ChainUp Cloud, GetBlock, NOWNodes) or self-hosted zcashd node. Transparent addresses (t-addr) supported via @mayaprotocol/zcash-ts library. Shielded addresses (z-addr) require either self-hosted zcashd (with imported keys) or lightwalletd integration (viewing keys) - public RPC providers CANNOT query z-addr balances for user-owned addresses. See server/lib/blockchain.ts for detailed implementation guide.
+- **Zcash Integration Status**: 
+  - **Operational**: Transparent address (t-addr) derivation using BIP44 path m/44'/133'/x'/0/0 via @mayaprotocol/zcash-ts, balance fetching via getaddressbalance RPC endpoint
+  - **Requires Configuration**: Transfers require either (1) zcashd RPC with wallet functionality and signrawtransactionwithkey support (Zcash 2.1.0+), or (2) client-side P2PKH scriptSig assembly using @mayaprotocol/zcash-ts (complex implementation requiring per-input signature/pubkey/script metadata)
+  - **Environment Variables**: ZCASH_RPC_HOST, ZCASH_RPC_PORT, ZCASH_RPC_USER, ZCASH_RPC_PASSWORD, ZCASH_NETWORK (mainnet/testnet)
+  - **Limitations**: Shielded addresses (z-addr) require either self-hosted zcashd (with imported keys) or lightwalletd integration - public RPC providers cannot query z-addr balances for user-owned addresses
+  - **Reference Implementation**: See sendZcashTransfer() in server/lib/blockchain.ts for commented reference code using signrawtransactionwithkey RPC method
 
 ### Data Storage
 
