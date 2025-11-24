@@ -11,6 +11,9 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { generateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
+import solanaLogo from "@assets/solana-logo.png";
+import starknetLogo from "@assets/starknet-logo.png";
+import zcashLogo from "@assets/zcash-logo.png";
 
 interface CreateWalletWizardProps {
   onClose: () => void;
@@ -32,9 +35,9 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
   const queryClient = useQueryClient();
 
   const CHAINS = [
-    { id: "SOL", name: "Solana", logo: "/attached_assets/solana-sol-logo (4)_1763962503095.png", gradient: "from-purple-500 to-pink-500" },
-    { id: "STRK", name: "Starknet", logo: "/attached_assets/starknet-token-strk-logo_1763962479198.png", gradient: "from-blue-500 to-cyan-500" },
-    { id: "ZEC", name: "Zcash", logo: "/attached_assets/zcash-zec-logo_1763962503097.png", gradient: "from-orange-500 to-yellow-500" },
+    { id: "SOL", name: "Solana", logo: solanaLogo, gradient: "from-purple-500 to-pink-500" },
+    { id: "STRK", name: "Starknet", logo: starknetLogo, gradient: "from-blue-500 to-cyan-500" },
+    { id: "ZEC", name: "Zcash", logo: zcashLogo, gradient: "from-orange-500 to-yellow-500" },
   ];
 
   // CRITICAL: Reset confirmation state whenever mnemonic changes
