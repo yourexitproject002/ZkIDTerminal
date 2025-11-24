@@ -73,7 +73,9 @@ export function registerRoutes(app: Express): Server {
           walletKeys = deriveSolanaWallet(seedPhrase, 0);
           break;
         case "STRK":
-          walletKeys = deriveStarknetWallet(seedPhrase, 0);
+          // Extract accountType from request, default to openzeppelin
+          const starkAccountType = (accountType || "openzeppelin") as "openzeppelin" | "argent";
+          walletKeys = deriveStarknetWallet(seedPhrase, 0, starkAccountType);
           break;
         case "ZEC":
           walletKeys = deriveZcashWallet(seedPhrase, 0);

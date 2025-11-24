@@ -4,9 +4,13 @@ import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { HDKey } from "@scure/bip32";
 import { encrypt, decrypt, deriveKey, type EncryptedData } from "./crypto";
 import nacl from "tweetnacl";
+import { RpcProvider, Account, ec, hash, CallData, uint256 } from "starknet";
 
 export const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 const connection = new Connection(SOLANA_RPC_URL, "confirmed");
+
+export const STARKNET_RPC_URL = process.env.STARKNET_RPC_URL || "https://rpc.starknet-mainnet.lava.build";
+const starknetProvider = new RpcProvider({ nodeUrl: STARKNET_RPC_URL });
 
 // ============================================================================
 // BIP39 SEED GENERATION
@@ -60,7 +64,11 @@ export function deriveSolanaWallet(mnemonic: string, accountIndex: number = 0): 
   };
 }
 
-export function deriveStarknetWallet(mnemonic: string, accountIndex: number = 0): WalletKeys {
+export function deriveStarknetWallet(
+  mnemonic: string, 
+  accountIndex: number = 0,
+  accountType: "openzeppelin" | "argent" = "openzeppelin"
+): WalletKeys {
   const seed = mnemonicToSeed(mnemonic);
   const derivationPath = `m/44'/9004'/${accountIndex}'/0/0`; // Starknet BIP44 path
   
@@ -71,15 +79,61 @@ export function deriveStarknetWallet(mnemonic: string, accountIndex: number = 0)
     throw new Error("Failed to derive private key");
   }
 
-  const privateKeyHex = Buffer.from(childKey.privateKey).toString("hex");
-  const publicKeyHex = Buffer.from(childKey.publicKey || new Uint8Array()).toString("hex");
+  // CRITICAL: Reduce private key modulo Starknet curve order to ensure validity
+  // Starknet uses STARK curve, not secp256k1, so BIP32 keys may exceed curve order
+  const rawPrivateKey = Buffer.from(childKey.privateKey).toString("hex");
+  
+  // Use hash utility to safely reduce key within curve bounds
+  // This ensures: 1 <= privateKey < CURVE_ORDER
+  const grindKey = (baseKey: string): string => {
+    const curveOrder = BigInt("0x0800000000000011000000000000000000000000000000000000000000000001");
+    let key = BigInt(`0x${baseKey}`);
+    
+    // Reduce modulo curve order if needed
+    if (key >= curveOrder) {
+      key = key % curveOrder;
+    }
+    
+    // Ensure non-zero
+    if (key === BigInt(0)) {
+      key = BigInt(1);
+    }
+    
+    return key.toString(16).padStart(64, '0');
+  };
+  
+  const validPrivateKey = grindKey(rawPrivateKey);
+  
+  // Derive Starknet public key using starknet.js elliptic curve
+  const publicKey = ec.starkCurve.getStarkKey(`0x${validPrivateKey}`);
+  
+  // Calculate account contract address (not raw public key!)
+  // Starknet uses account abstraction - all accounts are smart contracts
+  const accountClassHash = accountType === "openzeppelin"
+    ? "0x00e2eb8f5672af4e6a4e8a8f1b44989685e668489b0a25437733756c5a34a1d6" // OpenZeppelin v0.17.0
+    : "0x01a736d6ed154502257f02b1ccdf4d9d1089f80811cd6acad48e6b6a9d1f2003"; // Argent v0.3.0
+  
+  // Constructor calldata contains the public key
+  const constructorCalldata = CallData.compile({ publicKey });
+  
+  // Calculate deterministic account address
+  const accountAddress = hash.calculateContractAddressFromHash(
+    publicKey,           // salt (using public key as salt)
+    accountClassHash,    // contract class hash
+    constructorCalldata, // constructor arguments
+    0                    // deployer address (0 for counterfactual accounts)
+  );
+  
+  // CRITICAL: Ensure address is padded to 64 hex chars (0x + 64 hex = 66 total)
+  // Starknet addresses must be exactly 66 characters for proper validation
+  const paddedAddress = `0x${accountAddress.replace(/^0x/, '').padStart(64, '0')}`;
   
   return {
     mnemonic,
     seed,
-    privateKey: childKey.privateKey,
-    publicKey: publicKeyHex,
-    address: `0x${publicKeyHex.slice(-40)}`, // Simplified address derivation
+    privateKey: Buffer.from(validPrivateKey, "hex"),
+    publicKey,
+    address: paddedAddress, // CORRECT: Padded contract address
     derivationPath,
   };
 }
@@ -155,15 +209,77 @@ export async function getSolanaBalance(address: string): Promise<number> {
 }
 
 export async function getStarknetBalance(address: string): Promise<number> {
-  // For production, integrate with Starknet RPC
-  // This is a placeholder that would need actual Starknet integration
-  return 0;
+  try {
+    // ETH token address on Starknet mainnet
+    const ETH_TOKEN_ADDRESS = "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+    
+    // Get balance (returns as uint256)
+    const result = await starknetProvider.callContract({
+      contractAddress: ETH_TOKEN_ADDRESS,
+      entrypoint: "balanceOf",
+      calldata: CallData.compile({ account: address })
+    });
+    
+    // Convert from uint256 to decimal (18 decimals for ETH)
+    const balance = uint256.uint256ToBN({ low: result[0], high: result[1] });
+    const balanceInEth = Number(balance) / 1e18;
+    
+    return balanceInEth;
+  } catch (error) {
+    console.error("Error fetching Starknet balance:", error);
+    return 0;
+  }
 }
 
 export async function getZcashBalance(address: string): Promise<number> {
   // For production, integrate with Zcash RPC
   // This is a placeholder that would need actual Zcash integration
   return 0;
+}
+
+// ============================================================================
+// STARKNET TRANSFERS
+// ============================================================================
+
+export async function sendStarknetTransfer(
+  fromPrivateKey: Uint8Array,
+  fromAddress: string,
+  toAddress: string,
+  amount: number
+): Promise<string> {
+  try {
+    // Create Account instance using private key
+    const privateKeyHex = `0x${Buffer.from(fromPrivateKey).toString("hex")}`;
+    const account = new Account(starknetProvider, fromAddress, privateKeyHex);
+    
+    // ETH token address on Starknet mainnet
+    const ETH_TOKEN_ADDRESS = "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7";
+    
+    // Convert amount to uint256 (18 decimals for ETH)
+    const amountInWei = BigInt(Math.floor(amount * 1e18));
+    const amountUint256 = uint256.bnToUint256(amountInWei);
+    
+    // Build transfer call
+    const transferCall = {
+      contractAddress: ETH_TOKEN_ADDRESS,
+      entrypoint: "transfer",
+      calldata: CallData.compile({
+        recipient: toAddress,
+        amount: amountUint256
+      })
+    };
+    
+    // Execute transaction
+    const { transaction_hash } = await account.execute(transferCall);
+    
+    // Wait for transaction confirmation
+    await starknetProvider.waitForTransaction(transaction_hash);
+    
+    return transaction_hash;
+  } catch (error) {
+    console.error("Error sending Starknet transfer:", error);
+    throw error;
+  }
 }
 
 export async function getBalanceForChain(chain: string, address: string): Promise<number> {

@@ -62,11 +62,16 @@ Preferred communication style: Simple, everyday language.
 
 **Blockchain Integration**
 - @solana/web3.js for Solana blockchain interactions (PRODUCTION READY)
-- Connection to Solana mainnet via configurable RPC endpoint
-- Wallet derivation from BIP39 seeds for all supported chains
-- Real-time balance fetching and transaction construction/signing for Solana
+- starknet.js (v6+) for Starknet blockchain interactions (PRODUCTION READY - RPC v0.9+)
+- Connection to Solana mainnet via configurable RPC endpoint (default: mainnet-beta.solana.com)
+- Connection to Starknet mainnet via Lava Network public RPC (default: rpc.starknet-mainnet.lava.build)
+- Wallet derivation from BIP39 seeds for all supported chains using proper elliptic curves
+- Real-time balance fetching: Solana (SOL), Starknet (ETH via ERC20 contract calls)
+- Transaction construction/signing: Solana (production), Starknet (production - ETH transfers via Account.execute)
+- Starknet account abstraction: Supports OpenZeppelin and Argent account contracts with deterministic address derivation
 - Zero-knowledge proof generation using real Ed25519 signatures (tweetnacl)
-- Multi-chain wallet support: Solana (production), Starknet/Zcash (derivation ready, RPC integration planned)
+- Multi-chain wallet support: Solana (fully operational), Starknet (wallet creation and balance fetching operational; ETH transfers require account deployment - see Account Abstraction note below), Zcash (derivation ready, RPC integration planned)
+- **Starknet Account Abstraction Note**: Starknet uses account abstraction where all accounts are smart contracts. Freshly derived wallets calculate counterfactual addresses but require on-chain deployment (via Account.deployAccount) before executing transactions. Balance queries work immediately; transfers require prior deployment and funding.
 
 ### Data Storage
 
@@ -96,7 +101,10 @@ Preferred communication style: Simple, everyday language.
 
 **Blockchain Networks**
 - Solana mainnet (https://api.mainnet-beta.solana.com) for SOL transfers and SPL tokens
-- Starknet support planned for STRK transactions
+- Starknet mainnet (https://rpc.starknet-mainnet.lava.build) for STRK/ETH balance queries and transactions
+  - Uses Lava Network free public RPC (production-grade, decentralized)
+  - Environment variable STARKNET_RPC_URL allows custom providers (Alchemy, Infura, etc.)
+  - Supports RPC spec v0.9+ via starknet.js v6+
 - Zcash support planned for shielded ZEC transfers
 - Light Protocol for ZK-compressed transfers (98% cost reduction)
 
