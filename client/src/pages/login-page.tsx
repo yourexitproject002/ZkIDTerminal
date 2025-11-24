@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,21 +7,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { LogIn, UserPlus } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 
 const loginSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z.string().min(12, "Password must be at least 12 characters"),
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const [, setLocation] = useLocation();
-  const [isLoading, setIsLoading] = useState(false);
-  const { toast } = useToast();
+  const { user, loginMutation } = useAuth();
 
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -31,28 +29,15 @@ export default function LoginPage() {
     },
   });
 
-  const onSubmit = async (data: LoginForm) => {
-    setIsLoading(true);
-    try {
-      const response = await apiRequest("POST", "/api/login", data);
-      const user = await response.json();
-
-      toast({
-        title: "Login Successful",
-        description: `Welcome back, ${user.username}!`,
-      });
-
-      // Navigate to dashboard
+  // Redirect to dashboard if user is already logged in
+  useEffect(() => {
+    if (user) {
       setLocation("/");
-    } catch (error: any) {
-      toast({
-        title: "Login Failed",
-        description: error.message || "Invalid credentials",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
     }
+  }, [user, setLocation]);
+
+  const onSubmit = async (data: LoginForm) => {
+    loginMutation.mutate(data);
   };
 
   return (
@@ -124,10 +109,10 @@ export default function LoginPage() {
                 <Button
                   type="submit"
                   className="w-full font-heading"
-                  disabled={isLoading}
+                  disabled={loginMutation.isPending}
                   data-testid="button-login"
                 >
-                  {isLoading ? "Logging in..." : "Login"}
+                  {loginMutation.isPending ? "Logging in..." : "Login"}
                 </Button>
               </form>
             </Form>

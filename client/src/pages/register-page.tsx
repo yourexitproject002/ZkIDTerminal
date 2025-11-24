@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,7 +9,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { UserPlus, LogIn, Copy, Check, Shield } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 
 const registerSchema = z.object({
   username: z.string()
@@ -32,11 +32,11 @@ type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
   const [, setLocation] = useLocation();
-  const [isLoading, setIsLoading] = useState(false);
   const [generationStep, setGenerationStep] = useState<string | null>(null);
   const [generatedZkId, setGeneratedZkId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
+  const { user, registerMutation } = useAuth();
 
   const form = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -47,35 +47,31 @@ export default function RegisterPage() {
     },
   });
 
+  // Redirect to dashboard if user is already logged in
+  useEffect(() => {
+    if (user && !generatedZkId) {
+      setLocation("/");
+    }
+  }, [user, generatedZkId, setLocation]);
+
   const onSubmit = async (data: RegisterForm) => {
-    setIsLoading(true);
     setGenerationStep("Generating zkID and Ed25519 keypair with AES-256-GCM encryption...");
     
-    try {
-      const response = await apiRequest("POST", "/api/register", {
+    registerMutation.mutate(
+      {
         username: data.username,
         password: data.password,
-      });
-      const result = await response.json();
-      
-      setGeneratedZkId(result.zkId);
-      setGenerationStep(null);
-
-      toast({
-        title: "Account Created Successfully!",
-        description: `Your zkID has been generated with encrypted Ed25519 keypair.`,
-        duration: 10000,
-      });
-    } catch (error: any) {
-      setGenerationStep(null);
-      toast({
-        title: "Registration Failed",
-        description: error.message || "Could not create account",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+      },
+      {
+        onSuccess: (result) => {
+          setGeneratedZkId(result.zkId);
+          setGenerationStep(null);
+        },
+        onError: () => {
+          setGenerationStep(null);
+        },
+      }
+    );
   };
 
   const copyZkId = () => {
@@ -301,10 +297,10 @@ export default function RegisterPage() {
                 <Button
                   type="submit"
                   className="w-full font-heading"
-                  disabled={isLoading}
+                  disabled={registerMutation.isPending}
                   data-testid="button-register"
                 >
-                  {isLoading ? "Creating Account..." : "Create Account"}
+                  {registerMutation.isPending ? "Creating Account..." : "Create Account"}
                 </Button>
               </form>
             </Form>

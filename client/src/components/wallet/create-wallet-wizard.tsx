@@ -114,7 +114,20 @@ export default function CreateWalletWizard({ onClose }: CreateWalletWizardProps)
   const handleConfirmationNext = () => {
     // Build the selected words array from indices
     const selectedWords = selectedWordIndices.map(index => confirmationWords[index]);
-    const isCorrect = JSON.stringify(selectedWords) === JSON.stringify(generatedMnemonic);
+    
+    // Validate: check length first
+    if (selectedWords.length !== generatedMnemonic.length) {
+      toast({
+        title: "Incomplete Selection",
+        description: `Please select all ${generatedMnemonic.length} words in order`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Validate: check if words match in order
+    const isCorrect = selectedWords.every((word, index) => word === generatedMnemonic[index]);
+    
     if (!isCorrect) {
       toast({
         title: "Incorrect Order",
