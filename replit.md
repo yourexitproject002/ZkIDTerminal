@@ -61,12 +61,12 @@ Preferred communication style: Simple, everyday language.
 - Separate derivation paths for Solana (m/44'/501'/x'/0'), Starknet, and Zcash
 
 **Blockchain Integration**
-- @solana/web3.js for Solana blockchain interactions
+- @solana/web3.js for Solana blockchain interactions (PRODUCTION READY)
 - Connection to Solana mainnet via configurable RPC endpoint
-- Wallet derivation from BIP39 seeds for multiple chains
-- Balance fetching and transaction construction/signing
-- Zero-knowledge proof generation for transfers (Ed25519 signatures)
-- FHE (Fully Homomorphic Encryption) support for confidential amounts
+- Wallet derivation from BIP39 seeds for all supported chains
+- Real-time balance fetching and transaction construction/signing for Solana
+- Zero-knowledge proof generation using real Ed25519 signatures (tweetnacl)
+- Multi-chain wallet support: Solana (production), Starknet/Zcash (derivation ready, RPC integration planned)
 
 ### Data Storage
 
@@ -79,7 +79,7 @@ Preferred communication style: Simple, everyday language.
 **Data Model**
 - Users table stores zkID, username, hashed passwords, and encrypted Ed25519 keypairs
 - Wallets table contains encrypted seeds, private keys, and public addresses per blockchain (with compressedMint for ZK-COMPRESSED mode)
-- Transfers table tracks all transactions with 3 modes: STANDARD (direct), ZK-COMPRESSED (98% cost reduction), CONFIDENTIAL (FHE encrypted)
+- Transfers table tracks all transactions with 3 modes: STANDARD (direct), ZK-COMPRESSED (98% cost reduction), CONFIDENTIAL (AES-256-GCM encrypted amounts)
 - ZkProofs table stores identity and transaction proofs with verification status
 - CrossChainProofs enable multi-chain transaction verification
 - Swaps table tracks DEX swaps with private/public modes and encrypted amounts
@@ -90,7 +90,7 @@ Preferred communication style: Simple, everyday language.
 - Wallet seeds and private keys encrypted with user-derived keys (not stored passwords)
 - Each encrypted field includes IV, auth tag, and salt for AES-GCM
 - zkID keypairs encrypted at rest but used for signing proofs
-- FHE allows computation on encrypted transfer amounts without decryption
+- CONFIDENTIAL transfers use production-grade AES-256-GCM encryption for amounts (FHE integration planned for future)
 
 ### External Dependencies
 
